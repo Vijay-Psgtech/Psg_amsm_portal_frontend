@@ -1,15 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import PortalHeader from '../components/PortalHeader.jsx';
 import SiteFooter from '../components/SiteFooter.jsx';
 import Icon from '../components/Icon.jsx';
 import { TrackChip } from '../components/FrameworkChip.jsx';
-import { SHOW_SAMPLE_LABELS } from '../config.js';
 import { JOURNEY } from '../data/content.js';
-import { MENTORS, slotsLabel } from '../data/mentors.js';
-import { STUDENT_USER } from '../data/people.js';
-import { PROBLEMS, PROBLEM_DEPARTMENTS, podsLabel } from '../data/problems.js';
-import { FRAMEWORKS, FRAMEWORK_KEYS, MENTOR_INDUSTRIES } from '../data/taxonomy.js';
+import { FRAMEWORKS, FRAMEWORK_KEYS } from '../data/taxonomy.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { cx, initials } from '../lib/format.js';
 import usePageTitle from '../lib/usePageTitle.js';
@@ -26,12 +22,24 @@ const pathLabel = (key) => `${key} · ${FRAMEWORKS[key].name}`;
 
 export default function StudentPortal() {
   const { pathname } = useLocation();
-  const { user, profile } = useAuth();
+  const {
+    user,
+    profile,
+    studentDashboard: dashboard,
+    studentDashboardStatus,
+    studentDashboardError,
+    refreshStudentDashboard,
+    studentRequestLoading: saving,
+    studentRequestError,
+    submitStudentRequest,
+    withdrawStudentRequest,
+    clearStudentRequestError,
+  } = useAuth();
   const view = pathname.endsWith('/request') ? 'request' : pathname.endsWith('/progress') ? 'progress' : 'overview';
   const pageTitles = { overview: 'Student overview', request: 'Request a mentor', progress: 'My progress' };
   usePageTitle(pageTitles[view]);
 
-  const [path, setPath] = useState('');
+  const [path, setPath] = useState(FRAMEWORK_KEYS.includes(profile?.path) ? profile.path : '');
   const [mentorId, setMentorId] = useState('');
   const [problemId, setProblemId] = useState('');
   const [industry, setIndustry] = useState('all');
@@ -39,19 +47,30 @@ export default function StudentPortal() {
   const [showAll, setShowAll] = useState(false);
   const [note, setNote] = useState('');
   const [wizardStep, setWizardStep] = useState(1);
-  const [sent, setSent] = useState(false);
 
+  useEffect(() => {
+    refreshStudentDashboard();
+  }, [refreshStudentDashboard]);
+
+  const request = dashboard?.request || null;
+  const activeRequest = request?.status === 'pending' || request?.status === 'accepted';
+  const sent = request?.status === 'pending';
+  const currentPath = request?.path || path;
   const f = path ? FRAMEWORKS[path] : null;
-  const mentor = MENTORS.find((item) => item.id === mentorId) || null;
-  const problem = PROBLEMS.find((item) => item.id === problemId) || null;
+  const mentorsFromDatabase = dashboard?.mentors || [];
+  const problemsFromDatabase = dashboard?.problems || [];
+  const mentor = mentorsFromDatabase.find((item) => item.id === mentorId) || null;
+  const problem = problemsFromDatabase.find((item) => item.id === problemId) || null;
   const suggest = problemId === SUGGEST;
   const hasProblem = Boolean(problem) || suggest;
   const canSend = Boolean(mentor && hasProblem);
-  const mentors = MENTORS.filter((item) => (showAll || !f || item.tracks.includes(f.track)))
+  const mentors = mentorsFromDatabase.filter((item) => (showAll || !f || item.tracks.includes(f.track)))
     .filter((item) => industry === 'all' || item.industry === industry)
-    .sort((a, b) => Number(Boolean(f && b.tracks.includes(f.track))) - Number(Boolean(f && a.tracks.includes(f.track))) || b.slots - a.slots);
-  const problems = PROBLEMS.filter((item) => dept === 'all' || item.dept === dept);
-  const studentName = profile?.name || user?.name || STUDENT_USER.name;
+    .sort((a, b) => Number(Boolean(f && b.tracks.includes(f.track))) - Number(Boolean(f && a.tracks.includes(f.track))) || a.name.localeCompare(b.name));
+  const problems = problemsFromDatabase.filter((item) => dept === 'all' || item.dept === dept);
+  const problemDepartments = [...new Set(problemsFromDatabase.map((item) => item.dept))].sort();
+  const industries = [...new Set(mentorsFromDatabase.map((item) => item.industry).filter(Boolean))].sort();
+  const studentName = profile?.name || user?.name || 'Student';
   const stepLabels = ['Choose your path', 'Pick a mentor', 'Attach a problem', 'Check and send'];
   const steps = stepLabels.map((label, index) => ({
     label,
@@ -63,33 +82,51 @@ export default function StudentPortal() {
   const pickPath = (key) => {
     setPath(key);
     if (mentor && !mentor.tracks.includes(FRAMEWORKS[key].track)) setMentorId('');
-    setSent(false);
+    clearStudentRequestError();
   };
   const pickMentor = (item) => {
-    if (item.slots === 0) return;
     setMentorId((current) => current === item.id ? '' : item.id);
-    setSent(false);
+    clearStudentRequestError();
   };
   const pickProblem = (id) => {
     setProblemId((current) => current === id ? '' : id);
-    setSent(false);
+    clearStudentRequestError();
   };
-  const advance = () => {
-    if (!canContinue) return;
+  const advance = async () => {
+    if (!canContinue || saving) return;
     if (wizardStep === 4) {
-      setSent(true);
+      await submitStudentRequest({
+        path,
+        mentorId,
+        problemId: suggest ? null : problemId,
+        mentorSuggestion: suggest,
+        note,
+      });
       return;
     }
     setWizardStep((step) => Math.min(4, step + 1));
   };
+  const withdraw = async () => {
+    if (!request || saving) return;
+    await withdrawStudentRequest(request.id);
+  };
 
   return (
     <div className="page-soft">
-      <PortalHeader user={STUDENT_USER} tabs={TABS} view="student" />
-      {view === 'overview' ? (
-        <StudentOverview name={studentName} sent={sent} path={path} mentor={mentor} problem={problem} suggest={suggest} />
+      <PortalHeader user={{ id: user?.id, name: studentName, role: 'Student' }} tabs={TABS} view="student" showSampleLabel={false} />
+      {studentDashboardStatus === 'idle' || studentDashboardStatus === 'loading' ? (
+        <main className="container page-main" role="status">Loading your student dashboard…</main>
+      ) : studentDashboardStatus === 'error' ? (
+        <main className="container page-main">
+          <div className="panel stack" role="alert">
+            <p>{studentDashboardError?.message || 'Unable to load your student dashboard.'}</p>
+            <button type="button" className="btn btn--outline" onClick={refreshStudentDashboard}>Try again</button>
+          </div>
+        </main>
+      ) : view === 'overview' ? (
+        <StudentOverview name={studentName} request={request} actionError={studentRequestError?.message} />
       ) : view === 'progress' ? (
-        <StudentProgress path={path} sent={sent} mentor={mentor} />
+        <StudentProgress path={currentPath} request={request} />
       ) : (
         <RequestWizard
           path={path}
@@ -102,6 +139,8 @@ export default function StudentPortal() {
           canContinue={canContinue}
           mentors={mentors}
           problems={problems}
+          problemDepartments={problemDepartments}
+          industries={industries}
           industry={industry}
           dept={dept}
           showAll={showAll}
@@ -109,6 +148,10 @@ export default function StudentPortal() {
           steps={steps}
           note={note}
           sent={sent}
+          request={request}
+          activeRequest={activeRequest}
+          actionError={studentRequestError?.message}
+          saving={saving}
           onPickPath={pickPath}
           onPickMentor={pickMentor}
           onPickProblem={pickProblem}
@@ -118,7 +161,7 @@ export default function StudentPortal() {
           onNoteChange={setNote}
           onAdvance={advance}
           onBack={() => setWizardStep((step) => Math.max(1, step - 1))}
-          onWithdraw={() => setSent(false)}
+          onWithdraw={withdraw}
         />
       )}
       <SiteFooter white />
@@ -126,14 +169,25 @@ export default function StudentPortal() {
   );
 }
 
-function StudentOverview({ name, sent, path, mentor, problem, suggest }) {
+function StudentOverview({ name, request, actionError }) {
+  const active = request?.status === 'pending' || request?.status === 'accepted';
+  const statusLabel = {
+    pending: 'Awaiting response',
+    accepted: 'Mentor accepted',
+    declined: 'Request declined',
+    withdrawn: 'Request withdrawn',
+  }[request?.status] || 'Not started';
   return (
     <main className="container page-main">
       <header className="page-title">
         <p className="eyebrow">STUDENT PORTAL</p>
         <h1 className="h2">Welcome, {name}</h1>
         <p className="sub" style={{ fontSize: 18 }}>
-          {sent ? 'Your mentor request is waiting for a response.' : 'Find a mentor and join a pod in three quick steps.'}
+          {request?.status === 'pending'
+            ? 'Your mentor request is waiting for a response.'
+            : request?.status === 'accepted'
+              ? 'Your mentor accepted your request. Check your progress for the next steps.'
+              : 'Find a mentor and join a pod in three quick steps.'}
         </p>
       </header>
       <div className="student-overview-grid">
@@ -141,28 +195,26 @@ function StudentOverview({ name, sent, path, mentor, problem, suggest }) {
           <div className="row row--between">
             <div>
               <p className="kicker">YOUR NEXT STEP</p>
-              <h2 id="student-next-title" className="panel-title">{sent ? 'Request sent' : 'Request a mentor'}</h2>
+              <h2 id="student-next-title" className="panel-title">{active ? 'Mentor request' : 'Request a mentor'}</h2>
             </div>
-            <span className={cx('chip', sent ? 'chip--gold' : 'chip--navy')}>{sent ? 'Awaiting response' : 'Not started'}</span>
+            <span className={cx('chip', active ? 'chip--gold' : request?.status === 'declined' ? 'chip--muted' : 'chip--navy')}>{statusLabel}</span>
           </div>
-          {sent ? (
+          {request ? (
             <>
-              <p className="slate">
-                Your request is with {mentor?.name || 'your selected mentor'}. The preview currently keeps requests in
-                page state; they are not yet saved to the server.
-              </p>
+              {actionError ? <p className="status status--warn" role="alert">{actionError}</p> : null}
+              <p className="slate">Your request is with {request.mentor?.name || 'your selected mentor'}.</p>
               <dl className="summary__list">
-                <div><dt className="kicker">Path</dt><dd>{path ? pathLabel(path) : 'Not selected'}</dd></div>
-                <div><dt className="kicker">Problem</dt><dd>{suggest ? 'Mentor to suggest one' : problem?.title || 'Not selected'}</dd></div>
+                <div><dt className="kicker">Path</dt><dd>{pathLabel(request.path)}</dd></div>
+                <div><dt className="kicker">Problem</dt><dd>{request.mentorSuggestion ? 'Mentor to suggest one' : request.problem?.title || 'Not selected'}</dd></div>
               </dl>
             </>
           ) : (
             <p className="slate">
-              Choose a path, find a mentor with an open slot, and attach an industry problem for your pod to work on.
+                Choose a path, find a mentor, and attach an industry problem for your pod to work on.
             </p>
           )}
           <Link to="/student/request" className="btn btn--gold btn--lg" style={{ alignSelf: 'flex-start' }}>
-            {sent ? 'Review your request' : 'Start a request'} <Icon name="arrowRight" size={20} />
+            {active ? 'Review your request' : request ? 'Send another request' : 'Start a request'} <Icon name="arrowRight" size={20} />
           </Link>
         </section>
         <section className="panel student-overview-card" aria-labelledby="student-progress-title">
@@ -171,22 +223,24 @@ function StudentOverview({ name, sent, path, mentor, problem, suggest }) {
             <h2 id="student-progress-title" className="panel-title">Sessions and framework steps</h2>
           </div>
           <p className="slate">
-            {sent
-              ? 'Session and framework updates will appear here after your mentor accepts and your pod begins.'
-              : 'Your sessions and framework progress will appear here once your pod is formed.'}
+            {request?.status === 'accepted'
+              ? 'Your mentor accepted your request. Session details will appear here when they are recorded.'
+              : request?.status === 'pending'
+                ? 'Session and framework updates will appear after your mentor accepts and your pod begins.'
+                : 'Your sessions and framework progress will appear here once your pod is formed.'}
           </p>
           <Link to="/student/progress" className="text-link">View my progress <Icon name="arrowRight" size={18} /></Link>
         </section>
       </div>
-      {SHOW_SAMPLE_LABELS ? <p className="muted small">Sample view · request actions are local to this page until portal APIs are connected.</p> : null}
     </main>
   );
 }
 
 function RequestWizard({
-  path, framework, mentor, problem, suggest, hasProblem, canSend, canContinue, mentors, problems, industry, dept,
-  showAll, wizardStep, steps, note, sent, onPickPath, onPickMentor, onPickProblem, onIndustryChange, onDeptChange,
-  onShowAllChange, onNoteChange, onAdvance, onBack, onWithdraw,
+  path, framework, mentor, problem, suggest, hasProblem, canSend, canContinue, mentors, problems, problemDepartments,
+  industries, industry, dept, showAll, wizardStep, steps, note, sent, request, activeRequest, actionError, saving,
+  onPickPath, onPickMentor, onPickProblem, onIndustryChange, onDeptChange, onShowAllChange, onNoteChange, onAdvance,
+  onBack, onWithdraw,
 }) {
   const problemText = suggest ? 'Mentor to suggest one in Session 1' : problem?.title || 'Not chosen yet';
   const mentorHint = framework
@@ -199,22 +253,34 @@ function RequestWizard({
         <p className="eyebrow">STUDENT PORTAL · REQUEST</p>
         <h1 className="h2">Request a mentor</h1>
         <p className="sub" style={{ fontSize: 18 }}>
-          Choose your path, pick a mentor with an open slot, and attach an industry problem for your pod.
+          Choose your path, pick a mentor, and attach an industry problem for your pod.
         </p>
       </div>
-      {sent ? (
+      {activeRequest ? (
         <section className="panel request-sent" role="status">
-          <span className="icon-circle icon-circle--lg tone-good"><Icon name="check" size={26} strokeWidth={2.6} /></span>
-          <h2 className="panel-title">Request sent</h2>
+          <span className={cx('icon-circle icon-circle--lg', request.status === 'accepted' ? 'tone-good' : 'tone-gold')}>
+            <Icon name={request.status === 'accepted' ? 'check' : 'info'} size={26} strokeWidth={2.6} />
+          </span>
+          <h2 className="panel-title">{request.status === 'accepted' ? 'Request accepted' : 'Request sent'}</h2>
           <p className="slate">
-            {mentor?.name || 'Your mentor'} will accept or decline in the portal. The request is currently held in this
-            page state and is not yet persisted by a request API.
+            {request.status === 'accepted'
+              ? `${request.mentor?.name || 'Your mentor'} accepted your request. Session details will appear here when they are recorded.`
+              : `${request.mentor?.name || 'Your mentor'} will accept or decline your request.`}
           </p>
-          <p className="slate">Status: waiting for the mentor to accept. Then your pod agrees on a time for Session 1.</p>
+          <dl className="summary__list">
+            <div><dt className="kicker">Path</dt><dd>{pathLabel(request.path)}</dd></div>
+            <div><dt className="kicker">Problem</dt><dd>{request.mentorSuggestion ? 'Mentor to suggest one' : request.problem?.title || 'Not selected'}</dd></div>
+            <div><dt className="kicker">Status</dt><dd>{request.status === 'accepted' ? 'Accepted' : 'Waiting for mentor response'}</dd></div>
+          </dl>
           <div className="row">
             <Link to="/student" className="btn btn--gold">Go to my overview <Icon name="arrowRight" size={18} /></Link>
-            <button type="button" className="btn btn--outline" onClick={onWithdraw}>Withdraw request</button>
+            {request.status === 'pending' ? (
+              <button type="button" className="btn btn--outline" onClick={onWithdraw} disabled={saving}>
+                {saving ? 'Withdrawing…' : 'Withdraw request'}
+              </button>
+            ) : null}
           </div>
+          {actionError ? <p className="status status--warn" role="alert">{actionError}</p> : null}
         </section>
       ) : (
         <>
@@ -237,6 +303,7 @@ function RequestWizard({
                   mentors={mentors}
                   selected={mentor}
                   industry={industry}
+                  industries={industries}
                   showAll={showAll}
                   hint={mentorHint}
                   onIndustryChange={onIndustryChange}
@@ -245,7 +312,15 @@ function RequestWizard({
                 />
               ) : null}
               {wizardStep === 3 ? (
-                <ProblemPicker problems={problems} selected={problem} suggest={suggest} dept={dept} onDeptChange={onDeptChange} onPick={onPickProblem} />
+                <ProblemPicker
+                  problems={problems}
+                  departments={problemDepartments}
+                  selected={problem}
+                  suggest={suggest}
+                  dept={dept}
+                  onDeptChange={onDeptChange}
+                  onPick={onPickProblem}
+                />
               ) : null}
               {wizardStep === 4 ? (
                 <section className="panel stack" aria-labelledby="request-review-title">
@@ -270,13 +345,14 @@ function RequestWizard({
                 </button>
                 <span className="muted small" role="status">
                   {wizardStep === 1 && !framework ? 'Pick one path to continue.' : null}
-                  {wizardStep === 2 && !mentor ? 'Select a mentor with an open slot.' : null}
+                  {wizardStep === 2 && !mentor ? 'Select a mentor for your path.' : null}
                   {wizardStep === 3 && !hasProblem ? 'Attach a problem or let your mentor suggest one.' : null}
                 </span>
-                <button type="button" className="btn btn--gold" onClick={onAdvance} disabled={!canContinue}>
-                  {wizardStep === 4 ? 'Send request' : 'Continue'} <Icon name="arrowRight" size={18} />
+                <button type="button" className="btn btn--gold" onClick={onAdvance} disabled={!canContinue || saving}>
+                  {saving ? 'Sending…' : wizardStep === 4 ? 'Send request' : 'Continue'} <Icon name="arrowRight" size={18} />
                 </button>
               </div>
+              {actionError ? <p className="status status--warn" role="alert">{actionError}</p> : null}
             </div>
             <aside className="portal-layout__side summary" aria-labelledby="request-summary-title">
               <h2 id="request-summary-title" className="summary__title">Your request</h2>
@@ -285,7 +361,6 @@ function RequestWizard({
                 <div><dt className="kicker">Mentor</dt><dd className={mentor ? '' : 'is-empty'}>{mentor?.name || 'Not chosen yet'}</dd></div>
                 <div><dt className="kicker">Industry problem</dt><dd className={hasProblem ? '' : 'is-empty'}>{problemText}</dd></div>
               </dl>
-              {SHOW_SAMPLE_LABELS ? <p className="muted small">Your choices stay in this browser session; submission is not connected to a request API yet.</p> : null}
             </aside>
           </div>
         </>
@@ -331,7 +406,7 @@ function PathPicker({ path, onPick }) {
   );
 }
 
-function MentorPicker({ framework, mentors, selected, industry, showAll, hint, onIndustryChange, onShowAllChange, onPick }) {
+function MentorPicker({ framework, mentors, selected, industry, industries, showAll, hint, onIndustryChange, onShowAllChange, onPick }) {
   return (
     <section className="panel" aria-labelledby="mentors-title">
       <div className="panel__head">
@@ -344,7 +419,7 @@ function MentorPicker({ framework, mentors, selected, industry, showAll, hint, o
           <label className="inline-filter" htmlFor="ind-filter">Industry</label>
           <select id="ind-filter" className="control control--inline" value={industry} onChange={(event) => onIndustryChange(event.target.value)}>
             <option value="all">All industries</option>
-            {MENTOR_INDUSTRIES.map((item) => <option key={item} value={item}>{item}</option>)}
+            {industries.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
           <button type="button" className="btn btn--quiet btn--sm" aria-pressed={showAll} onClick={() => onShowAllChange((value) => !value)}>
             {showAll ? 'Show mentors for my path' : 'Show all mentors'}
@@ -354,21 +429,28 @@ function MentorPicker({ framework, mentors, selected, industry, showAll, hint, o
       <div className="mentor-grid">
         {mentors.map((item) => {
           const on = selected?.id === item.id;
-          const full = item.slots === 0;
           return (
             <article key={item.id} className={cx('mentor-card', on && 'is-on')}>
               <div className="mentor-card__head">
                 <span className={cx('avatar', on ? 'tone-gold' : 'tone-navy')} aria-hidden="true">{initials(item.name)}</span>
-                <div className="mentor-card__who"><span className="mentor-card__name">{item.name}</span><span className="muted small">{item.role}</span></div>
-                <span className={cx('chip', full ? 'chip--muted' : 'chip--good')}>{slotsLabel(item.slots)}</span>
+                <div className="mentor-card__who">
+                  <span className="mentor-card__name">{item.name}</span>
+                  <span className="muted small">{[item.role, item.org].filter(Boolean).join(' · ') || 'Alumni mentor'}</span>
+                </div>
               </div>
               <div className="row" style={{ '--gap': '6px' }}>
                 <span className="chip chip--navy">{item.industry}</span>
                 {item.tracks.map((track) => <TrackChip key={track} track={track} />)}
               </div>
               {framework && !item.tracks.includes(framework.track) ? <span className="small" style={{ color: 'var(--gold-ink)' }}>Does not list {framework.track} as a track</span> : null}
-              <button type="button" className={cx('btn btn--sm', on ? 'btn--navy' : 'btn--outline')} disabled={full} aria-pressed={on} onClick={() => onPick(item)}>
-                {full ? 'Pod full' : on ? 'Selected' : 'Select mentor'}
+              <button
+                type="button"
+                className={cx('btn btn--sm', on ? 'btn--navy' : 'btn--outline')}
+                disabled={Boolean(framework && !item.tracks.includes(framework.track))}
+                aria-pressed={on}
+                onClick={() => onPick(item)}
+              >
+                {on ? 'Selected' : framework && !item.tracks.includes(framework.track) ? 'Track unavailable' : 'Select mentor'}
               </button>
             </article>
           );
@@ -379,7 +461,7 @@ function MentorPicker({ framework, mentors, selected, industry, showAll, hint, o
   );
 }
 
-function ProblemPicker({ problems, selected, suggest, dept, onDeptChange, onPick }) {
+function ProblemPicker({ problems, departments, selected, suggest, dept, onDeptChange, onPick }) {
   return (
     <section className="panel" aria-labelledby="problems-title">
       <div className="panel__head">
@@ -392,7 +474,7 @@ function ProblemPicker({ problems, selected, suggest, dept, onDeptChange, onPick
           <label className="inline-filter" htmlFor="prob-dept">Department</label>
           <select id="prob-dept" className="control control--inline" value={dept} onChange={(event) => onDeptChange(event.target.value)}>
             <option value="all">All departments</option>
-            {PROBLEM_DEPARTMENTS.map((item) => <option key={item} value={item}>{item}</option>)}
+            {departments.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
         </div>
       </div>
@@ -409,7 +491,7 @@ function ProblemPicker({ problems, selected, suggest, dept, onDeptChange, onPick
                   <span className="muted small">From: {item.source}</span>
                 </span>
               </div>
-              <span className={cx('chip', item.pods ? 'chip--outline' : 'chip--gold')}>{podsLabel(item.pods)}</span>
+              <span className="chip chip--gold">Open</span>
               <button type="button" className={cx('btn btn--sm', on ? 'btn--navy' : 'btn--outline')} aria-pressed={on} onClick={() => onPick(item.id)}>
                 {on ? 'Attached' : 'Attach'}
               </button>
@@ -425,8 +507,17 @@ function ProblemPicker({ problems, selected, suggest, dept, onDeptChange, onPick
   );
 }
 
-function StudentProgress({ path, sent, mentor }) {
+function StudentProgress({ path, request }) {
   const framework = path ? FRAMEWORKS[path] : null;
+  const progressMessage = request?.status === 'pending'
+    ? 'Your request is waiting for the mentor to accept. Session updates will appear once your pod starts.'
+    : request?.status === 'accepted'
+      ? `Your request was accepted by ${request.mentor?.name || 'your mentor'}. Session progress has not been recorded yet.`
+      : request?.status === 'declined'
+        ? 'Your mentor declined this request. You can send a new request whenever you are ready.'
+        : request?.status === 'withdrawn'
+          ? 'This request was withdrawn. Send a new request whenever you are ready.'
+          : 'No pod progress yet. Request a mentor to get started.';
   return (
     <main className="container page-main">
       <header className="page-title">
@@ -434,14 +525,15 @@ function StudentProgress({ path, sent, mentor }) {
         <h1 className="h2">My progress</h1>
         <p className="sub" style={{ fontSize: 18 }}>
           {framework ? pathLabel(path) : 'Your sessions and framework steps will appear here when your pod begins.'}
-          {sent && mentor ? ` · Request with ${mentor.name}` : ''}
+          {request?.mentor ? ` · Request with ${request.mentor.name}` : ''}
         </p>
       </header>
-      {sent ? (
-        <p className="status status--warn">Your request is waiting for the mentor to accept. Session updates will appear once your pod starts.</p>
-      ) : (
-        <p className="status">No pod progress yet. <Link to="/student/request">Request a mentor</Link> to get started.</p>
-      )}
+      <p className={cx('status', request?.status === 'pending' && 'status--warn')}>
+        {progressMessage}
+        {!request || request.status === 'declined' || request.status === 'withdrawn'
+          ? <> <Link to="/student/request">Request a mentor</Link></>
+          : null}
+      </p>
       {framework ? (
         <section className="panel stack" aria-labelledby="framework-steps-title">
           <div className="panel__head">
@@ -451,14 +543,14 @@ function StudentProgress({ path, sent, mentor }) {
             </div>
             <Link to="/frameworks" className="text-link">Open the framework guide <Icon name="arrowRight" size={17} /></Link>
           </div>
-          <p className="muted small">Your mentor records the step reached after each session.</p>
+          <p className="muted small">Framework progress will appear here as your mentor records completed sessions.</p>
           <ol className="list-reset progress-steps" aria-label="Framework steps">
             {framework.letters.map((letter, index) => (
               <li className="progress-step" key={letter + index}>
                 <span className="step step--lg" aria-hidden="true">{letter}</span>
                 <span className="stack" style={{ '--gap': 0 }}>
                   <strong style={{ fontSize: 15 }}>{framework.steps[index]}</strong>
-                  <span className="muted small">Not started</span>
+                  <span className="muted small">{request?.status === 'accepted' ? 'Not recorded yet' : 'Not started'}</span>
                 </span>
               </li>
             ))}
@@ -475,12 +567,11 @@ function StudentProgress({ path, sent, mentor }) {
             <li key={session.session} className="session-item">
               <span className="kicker" style={{ color: 'var(--gold-text)' }}>Session {session.session} · {session.phase}</span>
               <strong style={{ fontSize: 15 }}>{session.title}</strong>
-              <span className="muted small">Not started</span>
+              <span className="muted small">{request?.status === 'accepted' ? 'Not recorded yet' : 'Not started'}</span>
             </li>
           ))}
         </ol>
       </section>
-      {SHOW_SAMPLE_LABELS ? <p className="muted small">Sample view · live session attendance and mentor notes are not connected to the backend yet.</p> : null}
     </main>
   );
 }

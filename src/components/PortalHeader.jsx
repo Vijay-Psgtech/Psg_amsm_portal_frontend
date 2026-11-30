@@ -12,7 +12,7 @@ import { initials } from '../lib/format.js';
  * tabs: [{ label, href }] for sections of this page (the first is the current one)
  *       or [{ label, to }] for other routes.
  */
-export default function PortalHeader({ user, tabs, view }) {
+export default function PortalHeader({ user, tabs, view, showSampleLabel = SHOW_SAMPLE_LABELS }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { user: authUser, logout } = useAuth();
@@ -90,7 +90,7 @@ export default function PortalHeader({ user, tabs, view }) {
             )
           )}
           <span className="subnav__meta">
-            {SHOW_SAMPLE_LABELS ? (
+            {showSampleLabel ? (
               <>
                 <em>Sample view · illustrative data</em>
                 <span className="vrule" aria-hidden="true" />
