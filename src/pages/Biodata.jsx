@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import Brand from '../components/Brand.jsx';
 import Icon from '../components/Icon.jsx';
 import { CheckField, ChipField, SelectField, TextField } from '../components/Field.jsx';
-import { DEPARTMENTS, FRAMEWORKS, PROFILE_INDUSTRIES, TRACKS, TRACK_FRAMEWORK, frameworkOfTrack } from '../data/taxonomy.js';
+import { DEPARTMENTS, FRAMEWORKS, PROFILE_INDUSTRIES, TRACKS, TRACK_FRAMEWORK, frameworkOfTrack, PATH_GUIDE } from '../data/taxonomy.js';
 import { initials, pct } from '../lib/format.js';
 import { registerProfile } from '../services/profileService.js';
 import usePageTitle from '../lib/usePageTitle.js';
@@ -152,7 +152,7 @@ const FORMS = {
           type: 'multichips',
           required: true,
           wide: true,
-          options: ['Internship and placement preparation', 'Skills beyond the syllabus', 'Choosing a career path', 'Higher studies, job or start-up', 'Electives'],
+          options: PATH_GUIDE,
         },
         { name: 'skills', label: 'Skills you have', optional: true, wide: true, placeholder: 'e.g. Python, CAD, circuit design' },
         { name: 'project', label: 'A project, internship or paper you could present', type: 'textarea', optional: true, wide: true, placeholder: 'You present this to your mentor in Session 2' },

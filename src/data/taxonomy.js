@@ -104,3 +104,12 @@ export const DEPARTMENTS = [
   'Production',
   'Textile',
 ];
+
+export const PATH_GUIDE = [
+  'Internship and placement preparation',
+  'Skills beyond the syllabus',
+  'Choosing a career path',
+  'Higher studies',
+  'Entrepreneurship',
+  'Research',
+];
