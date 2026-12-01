@@ -1,6 +1,6 @@
 # Mentor – Mentee Program at PSG Tech
 
-The React/Vite portal and Node/Express API for the program. Profile registration, sign-in, and student mentor requests use MongoDB. The mentor portal and coordinator impact dashboard still contain sample data.
+The React/Vite portal and Node/Express API for the program. Profile registration, sign-in, student mentor requests, and mentor portal activity use MongoDB. The coordinator impact dashboard still contains sample data.
 
 The frontend follows the faculty deck's Vision, Mission, five pillars, frameworks (STAR, IDEA, GRAD), 1:5 mentor pods, and sample portal design. Public program information, student portal, and mentor portal pages share responsive navigation; on small screens the main navigation moves to a bottom bar.
 
@@ -49,10 +49,10 @@ The app's `AuthProvider` loads and owns the current user/profile and exposes log
 | `/profile?role=mentor` | Bio-data | Register mentor, mentee (`role=mentee`) and program coordinator (`role=coordinator`) profiles |
 | `/student` | Student overview | The signed-in student's profile and persisted mentor-request status |
 | `/student/request` | Request a mentor | Four-step request flow using consenting mentor profiles and open MongoDB industry problems |
-| `/student/progress` | My progress | Persisted request status and the program's session/framework guide |
-| `/mentor` | Mentor overview | Next session, mentee requests, pod roster and quick actions |
-| `/mentor/mentees` | My mentees | Framework progress and session feedback for the mentor's pod |
-| `/mentor/problems` | Industry problems | Problem pool, filters, and a form to suggest a workplace problem |
+| `/student/progress` | My progress | Persisted request status, mentor-recorded framework progress and session feedback |
+| `/mentor` | Mentor overview | Mentor-specific requests, active mentees, session plan and quick actions |
+| `/mentor/mentees` | My mentees | Persisted framework progress and session feedback for accepted mentees |
+| `/mentor/problems` | Industry problems | MongoDB problem pool, live mentor directory, filters, and a workplace-problem submission form |
 
 Any other address goes back to Home.
 
@@ -74,7 +74,7 @@ src/
   context/              Global authentication and current-user state
   data/                 Program wording and sample data (see below)
   lib/                  Dashboard calculations, formatting, page titles
-  services/             API client, authentication, and profile requests
+  services/             API client, authentication, profile, student and mentor requests
   styles/
     tokens.css          Brand colours, fonts, spacing, radii
     base.css            Typography, buttons, chips, cards, form controls
@@ -129,26 +129,31 @@ Mentors are grouped by **industry** (Manufacturing, Energy, Construction, Chemic
 
 ## Connecting real data
 
-The student dashboard loads mentor profiles and open industry problems from MongoDB, and stores each student's mentor request and withdrawal status. Mentors must have consented to share their profile. Coordinators can add problems through the authenticated `POST /api/industry-problems` endpoint; the request wizard offers a mentor-suggested problem when no database problems are open. Student progress reflects the persisted request status, while the curriculum labels remain program content. Mentor actions, session feedback, and the coordinator impact dashboard still use sample data. The remaining connections are:
+The student dashboard loads consenting mentor profiles and open industry problems from MongoDB, and stores each student's mentor request and withdrawal status. Mentor routes return data scoped to the signed-in mentor; accepting or declining requests, recording framework progress and sessions, saving session feedback, and submitting workplace problems persist to MongoDB. Mentor-submitted problems wait for program review before appearing in the student problem pool. Student progress displays the saved framework step, session dates, and feedback. The coordinator impact dashboard remains sample data.
 
 Student API routes require the signed-in mentee session:
 
 - `GET /api/student/dashboard` returns public mentor profiles, open problems and the student's latest request.
 - `POST /api/student/requests` accepts `{ "path": "STAR", "mentorId": "...", "problemId": "...", "mentorSuggestion": false, "note": "" }`. Set `problemId` to `null` and `mentorSuggestion` to `true` when asking the mentor to suggest a problem.
 - `PATCH /api/student/requests/:requestId/withdraw` withdraws a pending request.
+- `GET /api/mentor/dashboard` returns the signed-in mentor's pending requests, accepted mentees, open problems, personal problem submissions, mentor directory and session state.
+- `PATCH /api/mentor/requests/:requestId` accepts `{ "status": "accepted" }` or `{ "status": "declined" }` for a pending request owned by the signed-in mentor.
+- `PATCH /api/mentor/requests/:requestId/progress` accepts `{ "progressStep": 1 }` through `{ "progressStep": 4 }` for an accepted mentee.
+- `POST /api/mentor/sessions` records the next session for the mentor's accepted mentees.
+- `PUT /api/mentor/sessions/feedback` accepts `{ "sessionNumber": 1, "feedback": "..." }` for a recorded session.
+- `POST /api/mentor/problems` accepts `{ "title": "...", "dept": "..." }` and creates a mentor-owned problem pending program review.
 - `POST /api/industry-problems` requires a coordinator session and accepts `{ "title": "...", "dept": "...", "level": "...", "source": "..." }`.
 
-| Where | What to connect |
+| File | Responsibility |
 |---|---|
 | `server/routes/authRoutes.js`, `server/controllers/authController.js` | Profile registration, password login and session lookup |
 | `server/routes/studentRoutes.js`, `server/controllers/studentController.js` | Authenticated student dashboard, request submission, and withdrawal APIs |
-| `server/models/MentorRequest.js`, `server/models/IndustryProblem.js` | MongoDB request history and coordinator-managed open problems |
+| `server/routes/mentorRoutes.js`, `server/controllers/mentorController.js` | Mentor-scoped dashboard and persisted request, progress, session and problem actions |
+| `server/models/MentorRequest.js`, `server/models/IndustryProblem.js` | MongoDB requests, progress, session records and coordinator/mentor-submitted problems |
 | `src/services/studentService.js`, `src/pages/StudentPortal.jsx` | Student dashboard reads and request actions |
+| `src/services/mentorService.js`, `src/pages/MentorPortal.jsx` | Mentor dashboard reads and persisted mentor actions |
 | `src/context/AuthContext.jsx` | Global student dashboard/request state consumed through `useAuth()` |
-| `src/pages/MentorPortal.jsx`, `accept`, `decline`, `undo`, `addProblem`, `recordSession`, `saveFeedback` and the step chips | The mentor's pod, requests, sessions and feedback |
 | `src/pages/Dashboard.jsx` with `src/data/pods.js` | Pod records. The calculations in `src/lib/dashboard.js` take pods in the same shape as `pods.js`, so only the data source needs to change |
-
-Mentor handlers are marked as local sample interactions in `MentorPortal.jsx`; the student request page notes that its current submission is not yet persisted.
 
 ## Settings
 

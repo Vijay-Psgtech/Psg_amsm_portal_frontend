@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import PortalHeader from '../components/PortalHeader.jsx';
 import Icon from '../components/Icon.jsx';
@@ -6,13 +6,18 @@ import ToggleChip from '../components/ToggleChip.jsx';
 import StepChips, { StepLegend } from '../components/StepChips.jsx';
 import { FrameworkChip, TrackChip } from '../components/FrameworkChip.jsx';
 import { SHOW_ANNOTATIONS } from '../config.js';
-import { MENTORS, slotsLabel } from '../data/mentors.js';
-import { MENTEES, MENTOR_USER, POD_A } from '../data/people.js';
-import { PROBLEMS, PROBLEM_DEPARTMENTS, podsLabel } from '../data/problems.js';
 import { JOURNEY } from '../data/content.js';
-import { FRAMEWORKS, MENTOR_INDUSTRIES, TRACKS } from '../data/taxonomy.js';
+import { DEPARTMENTS, FRAMEWORKS, TRACKS } from '../data/taxonomy.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { cx, initials } from '../lib/format.js';
+import {
+  getMentorDashboard,
+  recordMentorSession,
+  respondToMentorRequest,
+  saveMentorFeedback,
+  suggestIndustryProblem,
+  updateMenteeProgress,
+} from '../services/mentorService.js';
 import usePageTitle from '../lib/usePageTitle.js';
 import SiteFooter from '../components/SiteFooter.jsx';
 import './portal.css';
@@ -24,23 +29,42 @@ const TABS = [
   { label: 'My profile', to: '/profile?role=mentor' },
 ];
 
-const POD_SIZE = 5;
 const MENTORS_PREVIEW = 3;
 const PROBLEMS_PREVIEW = 4;
 const ANNOTATIONS = ['Mentors and their profiles', 'Industry problems from every department', 'Mentee requests to accept', 'Mentee progress'];
-
-/** Other mentors in the program: everyone except the signed-in mentor. */
-const OTHER_MENTORS = MENTORS.filter((m) => m.id !== MENTOR_USER.id);
-
-const initialSteps = () => Object.fromEntries(Object.entries(MENTEES).map(([id, m]) => [id, m.step]));
 
 export default function MentorPortal() {
   const { pathname } = useLocation();
   const view = pathname.endsWith('/mentees') ? 'mentees' : pathname.endsWith('/problems') ? 'problems' : 'overview';
   usePageTitle(view === 'mentees' ? 'My mentees' : view === 'problems' ? 'Industry problems' : 'Mentor home');
   const { user, profile } = useAuth();
-  const mentorName = profile?.name || user?.name || MENTOR_USER.name;
+  const [dashboard, setDashboard] = useState(null);
+  const [dashboardStatus, setDashboardStatus] = useState('loading');
+  const [dashboardError, setDashboardError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState('');
+  const mentorName = profile?.name || user?.name || 'Mentor';
   const firstName = mentorName.trim().split(/\s+/)[0];
+
+  const refreshDashboard = async () => {
+    if (!dashboard) setDashboardStatus('loading');
+    setDashboardError('');
+    try {
+      setDashboard(await getMentorDashboard());
+      setDashboardStatus('ready');
+    } catch (error) {
+      if (dashboard) {
+        setActionError(error.message);
+      } else {
+        setDashboardError(error.message);
+        setDashboardStatus('error');
+      }
+    }
+  };
+  useEffect(() => {
+    refreshDashboard();
+  }, []);
 
   // Mentors panel
   const [track, setTrack] = useState('all');
@@ -52,80 +76,97 @@ export default function MentorPortal() {
   const [suggesting, setSuggesting] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
   const [draftDept, setDraftDept] = useState('Production');
-  const [added, setAdded] = useState([]);
-  // Pod
-  const [members, setMembers] = useState(POD_A.members);
-  const [requests, setRequests] = useState(POD_A.requests);
-  const [last, setLast] = useState(null);
-  const [steps, setSteps] = useState(initialSteps);
-  const [session, setSession] = useState(POD_A.session); // the next session to hold
+  const requests = dashboard?.requests || [];
+  const pending = requests.filter((request) => request.status === 'pending');
+  const members = requests.filter((request) => request.status === 'accepted');
+  const podCapacity = dashboard?.podCapacity || 5;
+  const session = dashboard?.sessionNumber || 1;
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedback, setFeedback] = useState('');
-  const [saved, setSaved] = useState('');
 
-  const mentorList = OTHER_MENTORS.filter(
+  const mentorList = (dashboard?.mentors || []).filter(
     (m) => (track === 'all' || m.tracks.includes(track)) && (industry === 'all' || m.industry === industry)
   );
   const mentorsShown = allMentors ? mentorList : mentorList.slice(0, MENTORS_PREVIEW);
 
-  const pool = [
-    ...added.map((a) => ({ ...a, level: 'Awaiting review', source: 'Alumni · you', isNew: true })),
-    ...PROBLEMS,
-  ];
+  const pool = dashboard?.problems || [];
   const problemList = pool.filter((p) => dept === 'all' || p.dept === dept);
   const problemsShown = allProblems ? problemList : problemList.slice(0, PROBLEMS_PREVIEW);
+  const problemDepartments = [...new Set([...DEPARTMENTS, ...pool.map((problem) => problem.dept)])].sort();
+  const industries = [...new Set((dashboard?.mentors || []).map((mentor) => mentor.industry).filter(Boolean))].sort();
 
-  const podFull = members.length >= POD_SIZE;
-  const open = POD_SIZE - members.length;
-  const pending = POD_A.requests.filter((id) => requests.includes(id));
+  const podFull = members.length >= podCapacity;
+  const open = Math.max(0, podCapacity - members.length);
   const allHeld = session > 4;
-  const lastHeld = Math.max(1, Math.min(4, session - 1));
+  const lastHeld = Math.max(0, Math.min(4, session - 1));
   const sessionText = allHeld ? 'All 4 sessions held' : `Session ${session} of 4`;
   const nextSession = JOURNEY.find((item) => item.session === session);
 
-  // Wireframe: the handlers below change local state only. When the portal has an API,
-  // call it here: accept or decline a request, record a session, save feedback, add a problem.
-  const accept = (id) => {
-    if (podFull) return;
-    setMembers((m) => [...m, id]);
-    setRequests((r) => r.filter((x) => x !== id));
-    setLast({ type: 'accepted', id });
-  };
-  const decline = (id) => {
-    setRequests((r) => r.filter((x) => x !== id));
-    setLast({ type: 'declined', id });
-  };
-  const undo = () => {
-    if (!last) return;
-    if (last.type === 'accepted') setMembers((m) => m.filter((x) => x !== last.id));
-    setRequests((r) => [...r, last.id]);
-    setLast(null);
-  };
-  const addProblem = () => {
-    const title = draftTitle.trim();
-    if (!title) return;
-    setAdded((a) => [{ id: `new-${Date.now()}`, title, dept: draftDept, pods: 0 }, ...a]);
-    setDraftTitle('');
-    setSuggesting(false);
-    setDept('all');
-  };
-  const recordSession = () => {
-    if (session <= 4) {
-      setSession((s) => s + 1);
-      setSaved('');
+  const runAction = async (action, successMessage = '') => {
+    setSaving(true);
+    setActionError('');
+    setSaved('');
+    try {
+      await action();
+      if (successMessage) setSaved(successMessage);
+      await refreshDashboard();
+    } catch (error) {
+      setActionError(error.message);
+    } finally {
+      setSaving(false);
     }
   };
-  const saveFeedback = () => {
-    if (!feedback.trim()) return;
-    setSaved(`Feedback saved for Session ${lastHeld} and shared with the pod`);
-    setFeedback('');
-    setFeedbackOpen(false);
+  const accept = (id) => runAction(
+    () => respondToMentorRequest(id, 'accepted'),
+    'Mentee request accepted.'
+  );
+  const decline = (id) => runAction(
+    () => respondToMentorRequest(id, 'declined'),
+    'Mentee request declined.'
+  );
+  const updateProgress = (id, progressStep) => runAction(
+    () => updateMenteeProgress(id, progressStep),
+    'Mentee progress saved.'
+  );
+  const addProblem = async () => {
+    const title = draftTitle.trim();
+    if (!title || saving) return;
+    await runAction(async () => {
+      await suggestIndustryProblem({ title, dept: draftDept });
+      setDraftTitle('');
+      setSuggesting(false);
+      setDept('all');
+    }, 'Problem submitted for program review.');
+  };
+  const recordSession = () => runAction(
+    () => recordMentorSession(),
+    `Session ${session} recorded for your mentees.`
+  );
+  const savePodFeedback = () => {
+    if (!feedback.trim() || !lastHeld || saving) return;
+    runAction(async () => {
+      await saveMentorFeedback(lastHeld, feedback);
+      setFeedback('');
+      setFeedbackOpen(false);
+    }, `Feedback saved for Session ${lastHeld} and shared with your mentees.`);
   };
 
   return (
     <div className="page-soft">
-      <PortalHeader user={MENTOR_USER} tabs={TABS} view="mentor" />
+      <PortalHeader user={{ id: user?.id, name: mentorName, role: 'Mentor' }} tabs={TABS} view="mentor" showSampleLabel={false} />
+      {dashboardStatus === 'loading' ? (
+        <main className="container page-main" role="status">Loading your mentor dashboard…</main>
+      ) : dashboardStatus === 'error' ? (
+        <main className="container page-main">
+          <div className="panel stack" role="alert">
+            <p>{dashboardError || 'Unable to load your mentor dashboard.'}</p>
+            <button type="button" className="btn btn--outline" onClick={refreshDashboard}>Try again</button>
+          </div>
+        </main>
+      ) : (
       <main id="overview" className="container page-main mentor-page">
+        {actionError ? <p className="status status--warn" role="alert">{actionError}</p> : null}
+        {saved ? <p className="status" role="status">{saved}</p> : null}
         {view === 'overview' ? (
           <>
         <header className="mentor-welcome">
@@ -134,7 +175,7 @@ export default function MentorPortal() {
             <h1 className="h2">Welcome back, {firstName}</h1>
             <p className="slate">Your next session, mentee requests and pod at a glance.</p>
           </div>
-          <span className="head-chip">{POD_A.name} · {POD_A.cycle}</span>
+          <span className="head-chip">{members.length} active mentees</span>
         </header>
 
         <div className="mentor-overview-grid">
@@ -142,7 +183,7 @@ export default function MentorPortal() {
             <section id="next-session" className="mentor-session" aria-labelledby="session-title">
               <div className="mentor-session__head">
                 <div>
-                  <p className="mentor-session__eyebrow">{allHeld ? 'PROGRAM UPDATE' : `NEXT SESSION · ${POD_A.name} · ${POD_A.cycle}`}</p>
+                  <p className="mentor-session__eyebrow">{allHeld ? 'PROGRAM UPDATE' : 'NEXT MENTORSHIP SESSION'}</p>
                   <h2 id="session-title">
                     {nextSession ? `Session ${session}: ${nextSession.title}` : 'All four sessions are complete'}
                   </h2>
@@ -161,7 +202,7 @@ export default function MentorPortal() {
                     </ul>
                   </div>
                   <div className="row" style={{ '--gap': '8px' }}>
-                    <button type="button" className="btn btn--gold btn--sm" onClick={recordSession}>
+                    <button type="button" className="btn btn--gold btn--sm" onClick={recordSession} disabled={!members.length || saving}>
                       Mark Session {session} as held
                     </button>
                     <Link className="btn btn--session-quiet btn--sm" to="/mentor/mentees">Record mentee progress</Link>
@@ -183,10 +224,10 @@ export default function MentorPortal() {
               </div>
               <div className="seat-meter">
                 <span className="small" style={{ fontWeight: 700 }}>
-                  {POD_A.name} · {members.length} of {POD_SIZE} students
+                  {members.length} of {podCapacity} mentees
                 </span>
                 <span className="row" style={{ '--gap': '5px' }} aria-hidden="true">
-                  {Array.from({ length: POD_SIZE }, (_, i) => (
+                  {Array.from({ length: Math.min(podCapacity, 20) }, (_, i) => (
                     <span key={i} className={cx('seat', i < members.length && 'is-taken')} />
                   ))}
                 </span>
@@ -194,32 +235,36 @@ export default function MentorPortal() {
                   {podFull ? 'Pod full' : `${open} ${open === 1 ? 'slot' : 'slots'} open`}
                 </span>
               </div>
-              {pending.map((id) => {
-                const p = MENTEES[id];
+              {pending.map((request) => {
+                const p = request.mentee;
+                if (!p) return null;
                 return (
-                  <article key={id} className="mini-card request">
+                  <article key={request.id} className="mini-card request">
                     <span className="avatar tone-blue" aria-hidden="true" style={{ width: 42, height: 42 }}>
                       {initials(p.name)}
                     </span>
                     <div className="mini-card__body" style={{ flex: '1 1 150px', gap: 2 }}>
                       <span className="row" style={{ '--gap': '6px' }}>
                         <span className="mini-card__name" style={{ fontSize: 16 }}>{p.name}</span>
-                        <FrameworkChip fw={p.fw} />
+                        {FRAMEWORKS[request.path] ? <FrameworkChip fw={request.path} /> : null}
                       </span>
-                      <span className="muted" style={{ fontSize: 13 }}>{p.dept} · 3rd year</span>
-                      <span className="slate" style={{ fontSize: 13 }}>Problem: {p.problem}</span>
+                      <span className="muted" style={{ fontSize: 13 }}>{[p.dept, p.year].filter(Boolean).join(' · ')}</span>
+                      <span className="slate" style={{ fontSize: 13 }}>
+                        Problem: {request.problem?.title || (request.mentorSuggestion ? 'Mentor to suggest one' : 'Not selected')}
+                      </span>
+                      {request.note ? <span className="muted" style={{ fontSize: 13 }}>{request.note}</span> : null}
                     </div>
                     <div className="row" style={{ '--gap': '6px' }}>
                       <button
                         type="button"
                         className="btn btn--navy pill-btn"
-                        disabled={podFull}
+                        disabled={podFull || saving}
                         aria-label={`Accept ${p.name}`}
-                        onClick={() => accept(id)}
+                        onClick={() => accept(request.id)}
                       >
                         Accept
                       </button>
-                      <button type="button" className="btn btn--quiet pill-btn" aria-label={`Decline ${p.name}`} onClick={() => decline(id)}>
+                      <button type="button" className="btn btn--quiet pill-btn" aria-label={`Decline ${p.name}`} onClick={() => decline(request.id)} disabled={saving}>
                         Decline
                       </button>
                     </div>
@@ -227,14 +272,6 @@ export default function MentorPortal() {
                 );
               })}
               {pending.length === 0 ? <p className="empty">No pending requests. New requests from students appear here.</p> : null}
-              {last ? (
-                <p role="status" className="row slate small" style={{ '--gap': '6px 10px' }}>
-                  {last.type === 'accepted'
-                    ? `Accepted ${MENTEES[last.id].name} into ${POD_A.name}.`
-                    : `Declined ${MENTEES[last.id].name}’s request.`}
-                  <button type="button" className="btn btn--link undo" onClick={undo}>Undo</button>
-                </p>
-              ) : null}
             </section>
           </div>
 
@@ -244,20 +281,21 @@ export default function MentorPortal() {
                 <p className="mentor-pod__eyebrow">YOUR GROUP</p>
                 <h2 id="pod-title" className="panel-title">My pod</h2>
               </div>
-              <span className="chip chip--navy">{POD_A.cycle}</span>
+              <span className="chip chip--navy">Current cycle</span>
             </div>
             <p className="mentor-pod__mentor">
               <span className="avatar avatar--sm tone-gold" aria-hidden="true">{initials(mentorName)}</span>
               <span><strong>{mentorName}</strong><small>Mentor</small></span>
             </p>
             <div className="mentor-pod__roster">
-              <h3>Mentees <span>{members.length}/{POD_SIZE}</span></h3>
-              {members.map((id) => {
-                const mentee = MENTEES[id];
+              <h3>Mentees <span>{members.length}/{podCapacity}</span></h3>
+              {members.map((request) => {
+                const mentee = request.mentee;
+                if (!mentee) return null;
                 return (
-                  <div key={id} className="mentor-pod__member">
+                  <div key={request.id} className="mentor-pod__member">
                     <span className="avatar avatar--sm tone-blue" aria-hidden="true">{initials(mentee.name)}</span>
-                    <span><strong>{mentee.name}</strong><small>{mentee.dept} · 3rd year</small></span>
+                    <span><strong>{mentee.name}</strong><small>{[mentee.dept, mentee.year].filter(Boolean).join(' · ')}</small></span>
                   </div>
                 );
               })}
@@ -265,8 +303,8 @@ export default function MentorPortal() {
             </div>
             <div className="mentor-pod__capacity">
               <span className="small">{podFull ? 'Pod capacity reached' : `${open} ${open === 1 ? 'place' : 'places'} available`}</span>
-              <div className="mentor-pod__seats" role="img" aria-label={`${members.length} of ${POD_SIZE} mentee places filled`}>
-                {Array.from({ length: POD_SIZE }, (_, i) => <span key={i} className={i < members.length ? 'is-filled' : ''} />)}
+              <div className="mentor-pod__seats" role="img" aria-label={`${members.length} of ${podCapacity} mentee places filled`}>
+                {Array.from({ length: Math.min(podCapacity, 20) }, (_, i) => <span key={i} className={i < members.length ? 'is-filled' : ''} />)}
               </div>
             </div>
           </aside>
@@ -326,7 +364,7 @@ export default function MentorPortal() {
                 onChange={(e) => setDept(e.target.value)}
               >
                 <option value="all">All departments</option>
-                {PROBLEM_DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
+                {problemDepartments.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
             </div>
             {problemsShown.map((p) => (
@@ -335,14 +373,16 @@ export default function MentorPortal() {
                   <span className="mini-card__name" style={{ fontSize: 16 }}>{p.title}</span>
                   <span className="row" style={{ '--gap': '6px' }}>
                     <span className="chip chip--navy">{p.dept}</span>
-                    <span className="chip chip--outline">{p.level}</span>
-                    <span className="muted" style={{ fontSize: 13 }}>{p.isNew ? p.source : `From: ${p.source}`}</span>
+                    <span className="chip chip--outline">{p.status === 'pending' ? 'Awaiting review' : p.level}</span>
+                    <span className="muted" style={{ fontSize: 13 }}>From: {p.source}</span>
                   </span>
                 </div>
-                {p.isNew ? (
+                {p.status === 'pending' ? (
                   <span className="chip" style={{ flex: 'none', background: FRAMEWORKS.STAR.tint, color: FRAMEWORKS.STAR.ink }}>New</span>
                 ) : (
-                  <span className={cx('chip', p.pods ? 'chip--outline' : 'chip--gold')} style={{ flex: 'none' }}>{podsLabel(p.pods)}</span>
+                  <span className={cx('chip', p.pods ? 'chip--outline' : 'chip--gold')} style={{ flex: 'none' }}>
+                    {p.pods ? `${p.pods} ${p.pods === 1 ? 'pod' : 'pods'} on it` : 'Open'}
+                  </span>
                 )}
               </article>
             ))}
@@ -373,6 +413,7 @@ export default function MentorPortal() {
                     id="draft-title"
                     className="control"
                     value={draftTitle}
+                    maxLength={180}
                     onChange={(e) => setDraftTitle(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') addProblem(); }}
                     placeholder="e.g. Reduce idle time on a stamping press"
@@ -381,11 +422,13 @@ export default function MentorPortal() {
                 <div className="field">
                   <label className="field__label" htmlFor="draft-dept">Best suited to</label>
                   <select id="draft-dept" className="control" value={draftDept} onChange={(e) => setDraftDept(e.target.value)}>
-                    {PROBLEM_DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
+                    {problemDepartments.map((d) => <option key={d} value={d}>{d}</option>)}
                   </select>
                 </div>
                 <div className="row" style={{ '--gap': '8px' }}>
-                  <button type="button" className="btn btn--navy btn--sm" disabled={!draftTitle.trim()} onClick={addProblem}>Add to the pool</button>
+                  <button type="button" className="btn btn--navy btn--sm" disabled={!draftTitle.trim() || saving} onClick={addProblem}>
+                    {saving ? 'Submitting…' : 'Add to the pool'}
+                  </button>
                   <button type="button" className="btn btn--quiet btn--sm" onClick={() => setSuggesting(false)}>Cancel</button>
                 </div>
                 <p className="muted" style={{ fontSize: 13 }}>The college team reviews and tags new problems before pods can pick them.</p>
@@ -416,16 +459,18 @@ export default function MentorPortal() {
                 onChange={(e) => setIndustry(e.target.value)}
               >
                 <option value="all">All industries</option>
-                {MENTOR_INDUSTRIES.map((i) => <option key={i} value={i}>{i}</option>)}
+                {industries.map((i) => <option key={i} value={i}>{i}</option>)}
               </select>
             </div>
             {mentorsShown.map((m) => (
               <article key={m.id} className="mini-card">
-                <span className={cx('avatar', m.tone)} aria-hidden="true">{initials(m.name)}</span>
+                <span className="avatar tone-navy" aria-hidden="true">{initials(m.name)}</span>
                 <div className="mini-card__body">
                   <div className="row row--between" style={{ '--gap': '4px 8px' }}>
                     <span className="mini-card__name">{m.name}</span>
-                    <span className={cx('chip', m.slots ? 'chip--good' : 'chip--muted')}>{slotsLabel(m.slots)}</span>
+                    <span className={cx('chip', m.slots ? 'chip--good' : 'chip--muted')}>
+                      {m.slots ? `${m.slots} ${m.slots === 1 ? 'slot' : 'slots'} open` : 'Pod full'}
+                    </span>
                   </div>
                   <span className="slate small">{m.role}</span>
                   <span className="row" style={{ '--gap': '6px' }}>
@@ -454,7 +499,7 @@ export default function MentorPortal() {
             <h1 className="h2">My mentees</h1>
             <p className="slate">Review progress across your pod and leave notes for the next session.</p>
           </div>
-          <span className="head-chip">{POD_A.name} · {sessionText}</span>
+          <span className="head-chip">{members.length} mentees · {sessionText}</span>
         </header>
         <section id="progress" className="panel panel--tight" aria-labelledby="g-title">
           <Annotation n={4} />
@@ -463,13 +508,14 @@ export default function MentorPortal() {
               <h2 id="g-title" className="panel-title">Mentee progress</h2>
               <p className="slate small">Select a framework step to record where each student is.</p>
             </div>
-            <span className="muted small">{POD_A.name} · {sessionText}</span>
+            <span className="muted small">{members.length} mentees · {sessionText}</span>
           </div>
-          {members.map((id) => {
-            const p = MENTEES[id];
-            const f = FRAMEWORKS[p.fw];
+          {members.map((request) => {
+            const p = request.mentee;
+            if (!p) return null;
+            const f = FRAMEWORKS[request.path] || FRAMEWORKS.STAR;
             return (
-              <div key={id} className="progress-row">
+              <div key={request.id} className="progress-row">
                 <span className="row" style={{ '--gap': '8px', flexWrap: 'nowrap', minWidth: 0 }}>
                   <span className="avatar avatar--sm tone-navy" aria-hidden="true">{initials(p.name)}</span>
                   <span className="stack" style={{ '--gap': '0', minWidth: 0 }}>
@@ -479,10 +525,10 @@ export default function MentorPortal() {
                 </span>
                 <StepChips
                   large
-                  fw={p.fw}
+                  fw={request.path}
                   name={p.name}
-                  reached={steps[id]}
-                  onSelect={(no) => setSteps((s) => ({ ...s, [id]: no }))}
+                  reached={request.progressStep || 0}
+                  onSelect={(no) => updateProgress(request.id, no)}
                 />
               </div>
             );
@@ -493,6 +539,7 @@ export default function MentorPortal() {
             <button
               type="button"
               className="btn btn--quiet btn--sm"
+              disabled={!lastHeld || saving}
               aria-expanded={feedbackOpen}
               aria-controls="feedback-form"
               onClick={() => setFeedbackOpen((v) => !v)}
@@ -511,16 +558,10 @@ export default function MentorPortal() {
                 onChange={(e) => setFeedback(e.target.value)}
                 placeholder="What went well, and what each student should prepare next"
               />
-              <button type="button" className="btn btn--navy btn--sm" style={{ alignSelf: 'flex-start' }} disabled={!feedback.trim()} onClick={saveFeedback}>
+              <button type="button" className="btn btn--navy btn--sm" style={{ alignSelf: 'flex-start' }} disabled={!feedback.trim() || saving} onClick={savePodFeedback}>
                 Save feedback
               </button>
             </div>
-          ) : null}
-          {saved ? (
-            <p role="status" className="row small" style={{ '--gap': '8px', fontWeight: 700, color: 'var(--good)' }}>
-              <Icon name="check" size={18} strokeWidth={2.6} />
-              {saved}
-            </p>
           ) : null}
         </section>
           </>
@@ -539,6 +580,7 @@ export default function MentorPortal() {
           </ul>
         ) : null}
       </main>
+      )}
       <SiteFooter />
     </div>
   );
