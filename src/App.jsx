@@ -10,6 +10,8 @@ import Login from './pages/Login.jsx';
 import Biodata from './pages/Biodata.jsx';
 import StudentPortal from './pages/StudentPortal.jsx';
 import MentorPortal from './pages/MentorPortal.jsx';
+import PrincipalPortal from './pages/PrincipalPortal.jsx';
+import MentorResumeSubmission from './pages/MentorResumeSubmission.jsx';
 
 export default function App() {
   return (
@@ -22,9 +24,12 @@ export default function App() {
         <Route path="/journey" element={<Journey />} />
         <Route path="/dashboard" element={<ProtectedRoute role="coordinator"><Dashboard /></ProtectedRoute>} />
         <Route path="/login" element={<Login />} />
+        <Route path="/principal/login" element={<Login fixedRole="principal" />} />
         <Route path="/profile" element={<Biodata />} />
+        <Route path="/mentor/resume" element={<MentorResumeSubmission />} />
         <Route path="/student/*" element={<ProtectedRoute role="mentee"><StudentPortal /></ProtectedRoute>} />
         <Route path="/mentor/*" element={<ProtectedRoute role="mentor"><MentorPortal /></ProtectedRoute>} />
+        <Route path="/principal" element={<ProtectedRoute role="principal"><PrincipalPortal /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

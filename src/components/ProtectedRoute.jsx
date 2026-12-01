@@ -6,6 +6,7 @@ const HOME_FOR_ROLE = {
   mentor: ROLE_HOME.mentor,
   mentee: ROLE_HOME.student,
   coordinator: ROLE_HOME.coordinator,
+  principal: ROLE_HOME.principal,
 };
 
 export default function ProtectedRoute({ role, children }) {
@@ -32,7 +33,7 @@ export default function ProtectedRoute({ role, children }) {
     );
   }
   if (!isAuthenticated) {
-    return <Navigate to={`/login?role=${role === 'mentee' ? 'student' : role}`} replace />;
+    return <Navigate to={role === 'principal' ? '/principal/login' : `/login?role=${role === 'mentee' ? 'student' : role}`} replace />;
   }
   if (user.role !== role) {
     return <Navigate to={HOME_FOR_ROLE[user.role] || '/login'} replace />;

@@ -23,6 +23,7 @@ export default function PortalHeader({ user, tabs, view, showSampleLabel = SHOW_
     mentor: 'Alumni mentor',
     mentee: 'Student',
     coordinator: 'Program coordinator',
+    principal: 'Principal reviewer',
   }[authUser?.role] || user.role;
   const signOut = async () => {
     setSigningOut(true);
@@ -96,23 +97,25 @@ export default function PortalHeader({ user, tabs, view, showSampleLabel = SHOW_
                 <span className="vrule" aria-hidden="true" />
               </>
             ) : null}
-            <span className="subnav__viewas">
-              View as
-              <Link
-                to="/student"
-                className={'viewas' + (view === 'student' ? ' is-active' : '')}
-                aria-current={view === 'student' ? 'page' : undefined}
-              >
-                Student
-              </Link>
-              <Link
-                to="/mentor"
-                className={'viewas' + (view === 'mentor' ? ' is-active' : '')}
-                aria-current={view === 'mentor' ? 'page' : undefined}
-              >
-                Mentor
-              </Link>
-            </span>
+            {view === 'student' || view === 'mentor' ? (
+              <span className="subnav__viewas">
+                View as
+                <Link
+                  to="/student"
+                  className={'viewas' + (view === 'student' ? ' is-active' : '')}
+                  aria-current={view === 'student' ? 'page' : undefined}
+                >
+                  Student
+                </Link>
+                <Link
+                  to="/mentor"
+                  className={'viewas' + (view === 'mentor' ? ' is-active' : '')}
+                  aria-current={view === 'mentor' ? 'page' : undefined}
+                >
+                  Mentor
+                </Link>
+              </span>
+            ) : null}
           </span>
         </div>
       </nav>

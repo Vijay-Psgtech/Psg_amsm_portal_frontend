@@ -15,4 +15,4 @@ export const HERO_IMAGE_ALT =
   'An alumna mentoring two students at a table, with a sign reading Once a PSGian Always a PSGian';
 
 /** Where each role lands after signing in. */
-export const ROLE_HOME = { student: '/student', mentor: '/mentor', coordinator: '/dashboard' };
+export const ROLE_HOME = { student: '/student', mentor: '/mentor', coordinator: '/dashboard', principal: '/principal' };
