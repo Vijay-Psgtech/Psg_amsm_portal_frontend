@@ -1,6 +1,19 @@
 import { apiRequest } from './apiClient.js';
 
 export function registerProfile({ role, profile, password }) {
+  if (role === 'mentor' && typeof File !== 'undefined' && profile.resume instanceof File) {
+    const formData = new FormData();
+    const { resume, ...profileDetails } = profile;
+    formData.append('role', role);
+    formData.append('profile', JSON.stringify(profileDetails));
+    formData.append('password', password);
+    formData.append('resume', resume);
+    return apiRequest('/auth/register', {
+      method: 'POST',
+      body: formData,
+    });
+  }
+
   return apiRequest('/auth/register', {
     method: 'POST',
     body: JSON.stringify({ role, profile, password }),
