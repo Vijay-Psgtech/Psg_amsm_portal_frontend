@@ -30,6 +30,13 @@ const ROLES = {
     hint: 'Faculty coordinators and department tutors sign in with their staff account.',
     profile: 'coordinator',
   },
+  principal: {
+    label: 'Principal reviewer',
+    idLabel: 'Principal email or staff ID',
+    placeholder: 'Your provisioned principal email or staff ID',
+    hint: 'Principal accounts are provisioned by the system administrator.',
+    profile: 'principal',
+  },
 };
 
 const WHO = [
@@ -38,14 +45,14 @@ const WHO = [
   { icon: 'presentation', tone: 'tone-white', who: 'Program coordinators', what: 'match pods and follow attendance' },
 ];
 
-export default function Login() {
-  usePageTitle('Sign in');
+export default function Login({ fixedRole }) {
+  usePageTitle(fixedRole === 'principal' ? 'Principal sign in' : 'Sign in');
 
   const navigate = useNavigate();
   const { login } = useAuth();
   const { search } = useLocation();
   const requestedRole = new URLSearchParams(search).get('role');
-  const initialRole = requestedRole === 'mentor' || requestedRole === 'coordinator' ? requestedRole : 'student';
+  const initialRole = fixedRole || (Object.hasOwn(ROLES, requestedRole) ? requestedRole : 'student');
   const [role, setRole] = useState(initialRole);
   const [showPassword, setShowPassword] = useState(false);
   const [identifier, setIdentifier] = useState('');
@@ -96,7 +103,11 @@ export default function Login() {
             <h2 id="welcome-title" className="auth-intro__title">
               Mentor – Mentee program at PSG Tech
             </h2>
-            <p className="auth-intro__text">One sign-in for students, alumni mentors and the program team.</p>
+            <p className="auth-intro__text">
+              {fixedRole === 'principal'
+                ? 'Secure sign-in for principal mentor-profile review.'
+                : 'One sign-in for students, alumni mentors and the program team.'}
+            </p>
             <ul className="list-reset stack" style={{ '--gap': '14px' }}>
               {WHO.map((item) => (
                 <li key={item.who} className="auth-who">
@@ -115,18 +126,22 @@ export default function Login() {
           <section className="auth-form" aria-labelledby="signin-title">
             <div className="stack" style={{ '--gap': '4px' }}>
               <h1 id="signin-title" className="auth-form__title">
-                Sign in
+                {fixedRole === 'principal' ? 'Principal sign in' : 'Sign in'}
               </h1>
-              <p className="slate">Choose who you are, then sign in.</p>
+              <p className="slate">{fixedRole === 'principal' ? 'Use the principal credentials provided by your administrator.' : 'Choose who you are, then sign in.'}</p>
             </div>
 
-            <Segmented
-              label="I am a"
-              pill
-              value={role}
-              onChange={pickRole}
-              options={Object.entries(ROLES).map(([value, x]) => ({ value, label: x.label }))}
-            />
+            {!fixedRole ? (
+              <Segmented
+                label="I am a"
+                pill
+                value={role}
+                onChange={pickRole}
+                options={Object.entries(ROLES)
+                  .filter(([value]) => value !== 'principal')
+                  .map(([value, x]) => ({ value, label: x.label }))}
+              />
+            ) : null}
 
             <form className="stack" style={{ '--gap': '18px' }} onSubmit={submit}>
               <div className="field">
@@ -198,14 +213,26 @@ export default function Login() {
             <p className="slate small" style={{ textAlign: 'center' }}>
               {r.hint}
             </p>
-            <div className="auth-divider" aria-hidden="true">
-              <span />
-              New to the program?
-              <span />
-            </div>
-            <Link to={`/profile?role=${r.profile}`} className="btn btn--outline btn--block">
-              Create your profile
-            </Link>
+            {!fixedRole && role === 'mentor' ? (
+              <Link to="/mentor/resume" className="text-link" style={{ alignSelf: 'center' }}>
+                Existing mentor? Submit or re-submit your resume for review
+              </Link>
+            ) : null}
+            {!fixedRole ? (
+              <>
+                <div className="auth-divider" aria-hidden="true">
+                  <span />
+                  New to the program?
+                  <span />
+                </div>
+                <Link to={`/profile?role=${r.profile}`} className="btn btn--outline btn--block">
+                  Create your profile
+                </Link>
+                <Link to="/principal/login" className="text-link" style={{ alignSelf: 'center' }}>
+                  Principal reviewer sign in
+                </Link>
+              </>
+            ) : null}
           </section>
         </div>
       </main>

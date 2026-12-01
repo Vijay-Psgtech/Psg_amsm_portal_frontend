@@ -90,6 +90,7 @@ const FORMS = {
         },
         { name: 'expertise', label: 'Areas of expertise', optional: true, placeholder: 'e.g. Cloud platforms, data governance' },
         { name: 'bio', label: 'Short bio', type: 'textarea', required: true, rows: 4, counter: 500, wide: true, placeholder: 'Your career so far, in a few lines' },
+        { name: 'resume', label: 'Resume (PDF)', type: 'file', required: true, accept: '.pdf,application/pdf', hint: 'PDF only, up to 5 MB. A principal reviewer can view this privately.' },
       ],
     },
     {
@@ -193,7 +194,7 @@ const FORMS = {
 };
 
 const MULTI = new Set(['multichips']);
-const emptyValue = (field) => (MULTI.has(field.type) ? [] : field.type === 'check' ? false : '');
+const emptyValue = (field) => (MULTI.has(field.type) ? [] : field.type === 'check' ? false : field.type === 'file' ? null : '');
 const sectionsForRole = (role) => [...FORMS[role], ACCOUNT_SECTION];
 const initialValues = () =>
   Object.fromEntries(
@@ -212,8 +213,8 @@ const isFilled = (value) => (Array.isArray(value) ? value.length > 0 : typeof va
 
 const DONE = {
   mentor: {
-    title: 'Profile saved',
-    body: 'Your profile is ready. Sign in to continue to the mentor portal.',
+    title: 'Profile submitted for review',
+    body: 'Your profile and resume have been sent to a principal for review. You can sign in to the mentor portal after approval.',
     to: '/login?role=mentor',
     cta: 'Sign in',
   },
@@ -504,6 +505,25 @@ function FormField({ field, values, onChange, idPrefix }) {
   const value = values[field.name];
   const common = { label: field.label, required: field.required, optional: field.optional };
   switch (field.type) {
+    case 'file':
+      return (
+        <div className="field">
+          <label className="field__label" htmlFor={id}>
+            {field.label}<span className="field__req" aria-hidden="true"> *</span>
+          </label>
+          <input
+            id={id}
+            name={id}
+            className="control"
+            type="file"
+            accept={field.accept}
+            aria-required="true"
+            onChange={(event) => onChange(event.target.files?.[0] || null)}
+          />
+          {field.hint ? <span className="field__hint">{field.hint}</span> : null}
+          {value?.name ? <span className="field__hint">Selected: {value.name}</span> : null}
+        </div>
+      );
     case 'select':
       return <SelectField id={id} {...common} value={value} onChange={onChange} options={field.options} placeholder={field.placeholder} hint={field.hint} />;
     case 'textarea':
