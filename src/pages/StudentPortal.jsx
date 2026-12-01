@@ -509,10 +509,14 @@ function ProblemPicker({ problems, departments, selected, suggest, dept, onDeptC
 
 function StudentProgress({ path, request }) {
   const framework = path ? FRAMEWORKS[path] : null;
+  const sessions = new Map((request?.sessions || []).map((session) => [session.number, session]));
+  const progressStep = request?.progressStep || null;
   const progressMessage = request?.status === 'pending'
     ? 'Your request is waiting for the mentor to accept. Session updates will appear once your pod starts.'
     : request?.status === 'accepted'
-      ? `Your request was accepted by ${request.mentor?.name || 'your mentor'}. Session progress has not been recorded yet.`
+      ? sessions.size
+        ? `${sessions.size} mentorship ${sessions.size === 1 ? 'session has' : 'sessions have'} been recorded by ${request.mentor?.name || 'your mentor'}.`
+        : `Your request was accepted by ${request.mentor?.name || 'your mentor'}. Session progress has not been recorded yet.`
       : request?.status === 'declined'
         ? 'Your mentor declined this request. You can send a new request whenever you are ready.'
         : request?.status === 'withdrawn'
@@ -543,14 +547,30 @@ function StudentProgress({ path, request }) {
             </div>
             <Link to="/frameworks" className="text-link">Open the framework guide <Icon name="arrowRight" size={17} /></Link>
           </div>
-          <p className="muted small">Framework progress will appear here as your mentor records completed sessions.</p>
+          <p className="muted small">
+            {request?.status === 'accepted'
+              ? progressStep
+                ? `Your mentor has recorded progress through ${framework.steps[progressStep - 1]}.`
+                : 'Your mentor has not recorded framework progress yet.'
+              : 'Framework progress will appear here after your mentor accepts your request.'}
+          </p>
           <ol className="list-reset progress-steps" aria-label="Framework steps">
             {framework.letters.map((letter, index) => (
               <li className="progress-step" key={letter + index}>
                 <span className="step step--lg" aria-hidden="true">{letter}</span>
                 <span className="stack" style={{ '--gap': 0 }}>
                   <strong style={{ fontSize: 15 }}>{framework.steps[index]}</strong>
-                  <span className="muted small">{request?.status === 'accepted' ? 'Not recorded yet' : 'Not started'}</span>
+                  <span className="muted small">
+                    {request?.status !== 'accepted'
+                      ? 'Not started'
+                      : !progressStep
+                        ? 'Not recorded yet'
+                      : index + 1 < progressStep
+                        ? 'Completed'
+                        : index + 1 === progressStep
+                          ? 'Current step'
+                          : 'Not started'}
+                  </span>
                 </span>
               </li>
             ))}
@@ -567,7 +587,14 @@ function StudentProgress({ path, request }) {
             <li key={session.session} className="session-item">
               <span className="kicker" style={{ color: 'var(--gold-text)' }}>Session {session.session} · {session.phase}</span>
               <strong style={{ fontSize: 15 }}>{session.title}</strong>
-              <span className="muted small">{request?.status === 'accepted' ? 'Not recorded yet' : 'Not started'}</span>
+              <span className="muted small">
+                {sessions.has(session.session)
+                  ? `Held ${new Date(sessions.get(session.session).heldAt).toLocaleDateString()}`
+                  : request?.status === 'accepted' ? 'Not recorded yet' : 'Not started'}
+              </span>
+              {sessions.get(session.session)?.feedback ? (
+                <span className="muted small">Mentor feedback: {sessions.get(session.session).feedback}</span>
+              ) : null}
             </li>
           ))}
         </ol>
