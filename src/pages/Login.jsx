@@ -53,7 +53,8 @@ export default function Login({ fixedRole }) {
   const { search } = useLocation();
   const requestedRole = new URLSearchParams(search).get('role');
   const initialRole = fixedRole || (Object.hasOwn(ROLES, requestedRole) ? requestedRole : 'student');
-  const [role, setRole] = useState(initialRole);
+  const [selectedRole, setSelectedRole] = useState(initialRole);
+  const role = fixedRole || selectedRole;
   const [showPassword, setShowPassword] = useState(false);
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -61,9 +62,8 @@ export default function Login({ fixedRole }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const r = ROLES[role];
-
   const pickRole = (next) => {
-    setRole(next);
+    setSelectedRole(next);
     setIdentifier('');
     setPassword('');
     setError('');
