@@ -135,7 +135,7 @@ const FORMS = {
         { name: 'roll', label: 'Roll number', required: true },
         { name: 'dept', label: 'Department', type: 'select', required: true, options: DEPARTMENTS, placeholder: 'Select your department' },
         { name: 'year', label: 'Year', type: 'select', required: true, options: ['3rd year (pre-final)', 'Final year'], placeholder: 'Select' },
-        { name: 'email', label: 'College email', type: 'email', required: true },
+        { name: 'email', label: 'College email', type: 'email', required: true, hint: 'Use your @psgtech.ac.in college email address.' },
         { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true, pattern: '[0-9]*', inputMode: 'numeric', maxLength: 10, hint: 'Enter a 10-digit mobile number.' },
         { name: 'tutor', label: 'Department tutor', optional: true, placeholder: 'Your tutor’s name' },
       ],
@@ -311,18 +311,22 @@ export default function Biodata() {
   const missing = required.filter((f) => !isFilled(v[f.name]));
   const passwordValid = v.password.length >= 8 && new TextEncoder().encode(v.password).length <= 72;
   const passwordMatches = v.password === v.confirmPassword;
+  const collegeEmailValid =
+    role !== 'mentee' || /^[^\s@]+@psgtech\.ac\.in$/i.test(String(v.email ?? '').trim());
   const done = required.filter(
     (field) =>
       isFilled(v[field.name]) &&
       (field.name !== 'password' || passwordValid) &&
-      (field.name !== 'confirmPassword' || passwordMatches)
+      (field.name !== 'confirmPassword' || passwordMatches) &&
+      (field.name !== 'email' || collegeEmailValid)
   ).length;
   const mobileValidForRole = mobileValid(v.mobile);
-  const complete = done === required.length && mobileValidForRole;
+  const complete = done === required.length && mobileValidForRole && collegeEmailValid;
   const missingLabels = [
     ...missing.map(missingName),
     !passwordValid && v.password ? 'a password of at least 8 characters' : null,
     !passwordMatches && v.confirmPassword ? 'matching passwords' : null,
+    !collegeEmailValid ? 'a college email ending in @psgtech.ac.in' : null,
     !mobileValidForRole ? 'a valid 10-digit mobile number' : null,
   ].filter(Boolean);
   const pv = preview(role, v);
