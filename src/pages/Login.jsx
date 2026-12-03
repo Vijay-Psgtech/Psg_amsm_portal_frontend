@@ -50,7 +50,8 @@ export default function Login({ fixedRole }) {
 
   const navigate = useNavigate();
   const { login } = useAuth();
-  const { search } = useLocation();
+  const location = useLocation();
+  const { search } = location;
   const requestedRole = new URLSearchParams(search).get('role');
   const initialRole = fixedRole || (Object.hasOwn(ROLES, requestedRole) ? requestedRole : 'student');
   const [selectedRole, setSelectedRole] = useState(initialRole);
@@ -130,6 +131,11 @@ export default function Login({ fixedRole }) {
               </h1>
               <p className="slate">{fixedRole === 'principal' ? 'Use the principal credentials provided by your administrator.' : 'Choose who you are, then sign in.'}</p>
             </div>
+            {location.state?.passwordResetMessage ? (
+              <p role="status" className="status status--good">
+                {location.state.passwordResetMessage}
+              </p>
+            ) : null}
 
             {!fixedRole ? (
               <Segmented
@@ -197,6 +203,9 @@ export default function Login({ fixedRole }) {
                   />
                   Keep me signed in
                 </label>
+                <Link to="/forgot-password" className="text-link">
+                  Forgot password?
+                </Link>
               </div>
               {error ? (
                 <p role="alert" className="status status--warn">

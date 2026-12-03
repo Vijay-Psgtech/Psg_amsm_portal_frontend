@@ -23,6 +23,11 @@ const DUTIES = {
 };
 
 const FORMATS = ['Online', 'In person (on campus)', 'Either'];
+const PSG_BATCHES = Array.from({ length: 9 }, (_, index) => {
+  const start = 1994 + index;
+  return start === 2002 ? '2002-2004' : `${start}-${start + 4}`;
+});
+const mobileValid = (value) => String(value ?? '').trim() === '' || /^\d{10}$/.test(String(value ?? '').trim());
 const ACCOUNT_SECTION = {
   title: 'Account security',
   fields: [
@@ -58,10 +63,10 @@ const FORMS = {
       title: 'About you',
       fields: [
         { name: 'name', label: 'Full name', required: true },
-        { name: 'batch', label: 'PSG Tech batch', required: true, placeholder: 'e.g. 1994–98' },
+        { name: 'batch', label: 'PSG Tech batch', type: 'select', required: true, options: PSG_BATCHES, placeholder: 'Select your batch' },
         { name: 'degree', label: 'Degree at PSG Tech', optional: true, placeholder: 'e.g. BE' },
         { name: 'email', label: 'Email', type: 'email', required: true },
-        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true },
+        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true, pattern: '[0-9]*', inputMode: 'numeric', maxLength: 10, hint: 'Enter a 10-digit mobile number.' },
         { name: 'city', label: 'City and country', required: true, placeholder: 'e.g. Chennai, India' },
         { name: 'linkedin', label: 'LinkedIn profile', type: 'url', optional: true, placeholder: 'Profile link' },
       ],
@@ -116,9 +121,9 @@ const FORMS = {
         },
         { name: 'format', label: 'Preferred format', type: 'chips', wide: true, options: FORMATS },
         { name: 'slots', label: 'Preferred time slots', type: 'multichips', wide: true, options: ['Weekday evenings', 'Weekend mornings', 'Weekend afternoons'] },
-        { name: 'timezone', label: 'Time zone', type: 'select', options: ['IST (India)', 'GST (Gulf)', 'SGT (Singapore)', 'UK time', 'US Eastern', 'US Pacific', 'Other'] },
+        { name: 'timezone', label: 'Time zone', type: 'select', defaultValue: 'IST (India)', options: ['IST (India)', 'GST (Gulf)', 'SGT (Singapore)', 'UK time', 'US Eastern', 'US Pacific', 'Other'] },
         { name: 'problem', label: 'An industry problem you could bring', type: 'textarea', optional: true, wide: true, placeholder: 'A real problem from your workplace that a pod could solve in Session 3' },
-        { name: 'consent', label: 'Show my profile to students and the program team', missing: 'consent to show your profile', type: 'check', required: true, wide: true },
+        { name: 'consent', label: 'Show my profile to students and the program team', missing: 'consent to show your profile', type: 'check', optional: true, wide: true },
       ],
     },
   ],
@@ -130,8 +135,8 @@ const FORMS = {
         { name: 'roll', label: 'Roll number', required: true },
         { name: 'dept', label: 'Department', type: 'select', required: true, options: DEPARTMENTS, placeholder: 'Select your department' },
         { name: 'year', label: 'Year', type: 'select', required: true, options: ['3rd year (pre-final)', 'Final year'], placeholder: 'Select' },
-        { name: 'email', label: 'College email', type: 'email', required: true },
-        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true },
+        { name: 'email', label: 'College email', type: 'email', required: true, hint: 'Use your @psgtech.ac.in college email address.' },
+        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true, pattern: '[0-9]*', inputMode: 'numeric', maxLength: 10, hint: 'Enter a 10-digit mobile number.' },
         { name: 'tutor', label: 'Department tutor', optional: true, placeholder: 'Your tutor’s name' },
       ],
     },
@@ -159,14 +164,6 @@ const FORMS = {
         { name: 'project', label: 'A project, internship or paper you could present', type: 'textarea', optional: true, wide: true, placeholder: 'You present this to your mentor in Session 2' },
       ],
     },
-    {
-      title: 'Session preferences',
-      fields: [
-        { name: 'format', label: 'Format', type: 'chips', wide: true, options: FORMATS },
-        { name: 'frequency', label: 'How often', type: 'chips', wide: true, options: ['Monthly', 'Fortnightly'] },
-        { name: 'consent', label: 'Share this profile with my mentor and my department tutor', missing: 'consent to share your profile', type: 'check', required: true, wide: true },
-      ],
-    },
   ],
   coordinator: [
     {
@@ -177,7 +174,7 @@ const FORMS = {
         { name: 'designation', label: 'Designation', type: 'select', required: true, options: ['Professor', 'Associate Professor', 'Assistant Professor', 'Other'], placeholder: 'Select' },
         { name: 'dept', label: 'Department', type: 'select', required: true, options: DEPARTMENTS, placeholder: 'Select your department' },
         { name: 'email', label: 'Staff email', type: 'email', required: true },
-        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true },
+        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true, pattern: '[0-9]*', inputMode: 'numeric', maxLength: 10, hint: 'Enter a 10-digit mobile number.' },
       ],
     },
     {
@@ -194,8 +191,28 @@ const FORMS = {
 };
 
 const MULTI = new Set(['multichips']);
-const emptyValue = (field) => (MULTI.has(field.type) ? [] : field.type === 'check' ? false : field.type === 'file' ? null : '');
-const sectionsForRole = (role) => [...FORMS[role], ACCOUNT_SECTION];
+const MENTEE_CONSENT_SECTION = {
+  title: 'Profile sharing',
+  fields: [
+    { name: 'consent', label: 'Share this profile with my mentor and my department tutor', missing: 'consent to share your profile', type: 'check', optional: true, wide: true },
+  ],
+};
+const emptyValue = (field) => (
+  field.defaultValue !== undefined
+    ? field.defaultValue
+    : MULTI.has(field.type)
+      ? []
+      : field.type === 'check'
+        ? false
+        : field.type === 'file'
+          ? null
+          : ''
+);
+const sectionsForRole = (role) => [
+  ...FORMS[role],
+  ACCOUNT_SECTION,
+  ...(role === 'mentee' ? [MENTEE_CONSENT_SECTION] : []),
+];
 const initialValues = () =>
   Object.fromEntries(
     Object.entries(FORMS).map(([role, sections]) => {
@@ -259,7 +276,6 @@ function preview(role, v) {
       meta: [
         v.tutor && `Tutor: ${v.tutor}`,
         v.help.length > 0 && `Wants guidance on: ${v.help.join(', ').toLowerCase()}`,
-        v.format && `Prefers ${v.format.toLowerCase()}${v.frequency ? `, ${v.frequency.toLowerCase()}` : ''}`,
       ],
       text: v.project,
       placeholder: 'Your project, internship or paper appears here.',
@@ -296,17 +312,23 @@ export default function Biodata() {
   const missing = required.filter((f) => !isFilled(v[f.name]));
   const passwordValid = v.password.length >= 8 && new TextEncoder().encode(v.password).length <= 72;
   const passwordMatches = v.password === v.confirmPassword;
+  const collegeEmailValid =
+    role !== 'mentee' || /^[^\s@]+@psgtech\.ac\.in$/i.test(String(v.email ?? '').trim());
   const done = required.filter(
     (field) =>
       isFilled(v[field.name]) &&
       (field.name !== 'password' || passwordValid) &&
-      (field.name !== 'confirmPassword' || passwordMatches)
+      (field.name !== 'confirmPassword' || passwordMatches) &&
+      (field.name !== 'email' || collegeEmailValid)
   ).length;
-  const complete = done === required.length;
+  const mobileValidForRole = mobileValid(v.mobile);
+  const complete = done === required.length && mobileValidForRole && collegeEmailValid;
   const missingLabels = [
     ...missing.map(missingName),
     !passwordValid && v.password ? 'a password of at least 8 characters' : null,
     !passwordMatches && v.confirmPassword ? 'matching passwords' : null,
+    !collegeEmailValid ? 'a college email ending in @psgtech.ac.in' : null,
+    !mobileValidForRole ? 'a valid 10-digit mobile number' : null,
   ].filter(Boolean);
   const pv = preview(role, v);
 
@@ -316,7 +338,8 @@ export default function Biodata() {
     setError('');
   };
   const setField = (name) => (value) => {
-    setValues((current) => ({ ...current, [role]: { ...current[role], [name]: value } }));
+    const nextValue = name === 'mobile' ? String(value).replace(/\D/g, '').slice(0, 10) : value;
+    setValues((current) => ({ ...current, [role]: { ...current[role], [name]: nextValue } }));
     setError('');
   };
   const submit = async (event) => {
@@ -565,6 +588,8 @@ function FormField({ field, values, onChange, idPrefix }) {
           minLength={field.minLength}
           maxLength={field.maxLength}
           autoComplete={field.autoComplete}
+          pattern={field.pattern}
+          inputMode={field.inputMode}
         />
       );
   }

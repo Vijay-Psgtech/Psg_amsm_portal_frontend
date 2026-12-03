@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import Icon from './Icon.jsx';
 import ToggleChip from './ToggleChip.jsx';
 
 function LabelText({ label, required, optional, extra }) {
@@ -34,7 +36,10 @@ export function TextField({
   minLength,
   maxLength,
   autoComplete,
+  pattern,
+  inputMode,
 }) {
+  const [showPassword, setShowPassword] = useState(false);
   const hintId = hint ? `${id}-hint` : undefined;
   const props = {
     id,
@@ -46,6 +51,8 @@ export function TextField({
     minLength,
     maxLength,
     autoComplete,
+    pattern,
+    inputMode,
     'aria-required': required || undefined,
     'aria-describedby': hintId,
   };
@@ -54,7 +61,28 @@ export function TextField({
       <label className="field__label" htmlFor={id}>
         <LabelText label={label} required={required} optional={optional} />
       </label>
-      {multiline ? <textarea rows={rows} {...props} /> : <input type={type} {...props} />}
+      {type === 'password' ? (
+        <div className="password">
+          <input
+            {...props}
+            type={showPassword ? 'text' : 'password'}
+            className="password__input"
+          />
+          <button
+            type="button"
+            className="password__toggle"
+            aria-pressed={showPassword}
+            aria-label={showPassword ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+            onClick={() => setShowPassword((visible) => !visible)}
+          >
+            <Icon name={showPassword ? 'eyeOff' : 'eye'} size={20} />
+          </button>
+        </div>
+      ) : multiline ? (
+        <textarea rows={rows} {...props} />
+      ) : (
+        <input type={type} {...props} />
+      )}
       {hint ? (
         <span id={hintId} className="field__hint">
           {hint}
