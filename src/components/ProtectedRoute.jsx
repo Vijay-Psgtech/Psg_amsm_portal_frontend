@@ -40,8 +40,4 @@ export default function ProtectedRoute({ role, children }) {
   }
 
   return children;
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> origin/vijay

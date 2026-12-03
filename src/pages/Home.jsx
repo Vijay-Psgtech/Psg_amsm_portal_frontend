@@ -131,28 +131,16 @@ function VisionMission() {
           <p className="sub">A shared vision, made practical through alumni guidance and real-world experience.</p>
         </header>
         <div className="home-about__grid">
-<<<<<<< HEAD
-          <details className="home-disclosure home-disclosure--dark">
-            <summary><Icon name="eye" size={22} /> Our vision</summary>
-            <p>{VISION}</p>
-          </details>
-          <details className="home-disclosure">
-=======
           <details className="home-disclosure home-disclosure--dark" open>
             <summary><Icon name="eye" size={22} /> Our vision</summary>
             <p>{VISION}</p>
           </details>
           <details className="home-disclosure" open>
->>>>>>> origin/vijay
             <summary><Icon name="target" size={22} /> Our mission</summary>
             <p>{MISSION}</p>
           </details>
         </div>
-<<<<<<< HEAD
-        <details className="home-story">
-=======
         <details className="home-story" open>
->>>>>>> origin/vijay
           <summary>Where it all started</summary>
           <p>{ORIGIN}</p>
           <ol className="home-story__steps">
@@ -242,8 +230,4 @@ function JoinCta() {
       </div>
     </section>
   );
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> origin/vijay

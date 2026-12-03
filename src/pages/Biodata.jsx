@@ -568,8 +568,4 @@ function FormField({ field, values, onChange, idPrefix }) {
         />
       );
   }
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> origin/vijay

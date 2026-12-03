@@ -9,8 +9,4 @@ export function submitMentorResume({ email, password, resume }) {
     method: 'POST',
     body: formData,
   });
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> origin/vijay

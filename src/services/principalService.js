@@ -13,8 +13,4 @@ export function reviewMentor(mentorId, decision) {
 
 export function getMentorResumeUrl(mentorId) {
   return `${API_BASE_URL}/principal/mentors/${encodeURIComponent(mentorId)}/resume`;
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> origin/vijay

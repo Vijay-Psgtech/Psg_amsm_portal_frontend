@@ -104,8 +104,4 @@ export default function MentorResumeSubmission() {
       </main>
     </div>
   );
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> origin/vijay

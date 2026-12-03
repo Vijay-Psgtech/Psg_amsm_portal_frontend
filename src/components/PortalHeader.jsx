@@ -1,10 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Brand from './Brand.jsx';
-<<<<<<< HEAD
-=======
 import Icon from './Icon.jsx';
->>>>>>> origin/vijay
 import MainNavigation from './MainNavigation.jsx';
 import { SHOW_SAMPLE_LABELS } from '../config.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -33,11 +30,7 @@ export default function PortalHeader({ user, tabs, view, showSampleLabel = SHOW_
     setSignOutError('');
     try {
       await logout();
-<<<<<<< HEAD
-      navigate(authUser?.role === 'principal' ? '/principal/login' : '/login', { replace: true });
-=======
       navigate('/login', { replace: true });
->>>>>>> origin/vijay
     } catch (error) {
       setSignOutError(error.message);
     } finally {
@@ -52,14 +45,11 @@ export default function PortalHeader({ user, tabs, view, showSampleLabel = SHOW_
           <Brand />
           <MainNavigation />
           <div className="portal-tools">
-<<<<<<< HEAD
-=======
             <label className="portal-search">
               <Icon name="search" size={18} />
               <span className="sr-only">Search mentors or problems</span>
               <input type="search" placeholder="Search mentors or problems" />
             </label>
->>>>>>> origin/vijay
             <span className="user-chip">
               <span className="avatar avatar--md tone-gold" aria-hidden="true">
                 {authUser ? initials(displayName) : user.initials}
@@ -131,8 +121,4 @@ export default function PortalHeader({ user, tabs, view, showSampleLabel = SHOW_
       </nav>
     </>
   );
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> origin/vijay

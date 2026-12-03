@@ -719,34 +719,6 @@
   align-items: flex-start;
 }
 
-<<<<<<< HEAD
-.mentor-live-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
-  gap: 14px;
-}
-.mentor-live-stats > .panel {
-  gap: 8px;
-}
-.mentor-live-stats strong {
-  font-size: 30px;
-  line-height: 1;
-}
-.mentor-live-mentee {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: #fff;
-}
-.mentor-live-mentee .field {
-  max-width: 720px;
-}
-
-=======
->>>>>>> origin/vijay
 @media (max-width: 760px) {
   .student-overview-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -755,13 +727,3 @@
     margin-left: 0;
   }
 }
-<<<<<<< HEAD
-
-@media (max-width: 560px) {
-  .mentor-live-mentee > .row {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
-=======
->>>>>>> origin/vijay

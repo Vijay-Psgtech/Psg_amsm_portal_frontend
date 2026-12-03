@@ -186,11 +186,7 @@ function StudentOverview({ name, request, actionError }) {
           {request?.status === 'pending'
             ? 'Your mentor request is waiting for a response.'
             : request?.status === 'accepted'
-<<<<<<< HEAD
-              ? `Your mentor accepted your request. ${request.sessionsHeld || 0} of 4 sessions have been recorded.`
-=======
               ? 'Your mentor accepted your request. Check your progress for the next steps.'
->>>>>>> origin/vijay
               : 'Find a mentor and join a pod in three quick steps.'}
         </p>
       </header>
@@ -228,11 +224,7 @@ function StudentOverview({ name, request, actionError }) {
           </div>
           <p className="slate">
             {request?.status === 'accepted'
-<<<<<<< HEAD
-              ? `${request.sessionsHeld || 0} of 4 sessions recorded · Framework step ${request.progressStep || 1} of 4.`
-=======
               ? 'Your mentor accepted your request. Session details will appear here when they are recorded.'
->>>>>>> origin/vijay
               : request?.status === 'pending'
                 ? 'Session and framework updates will appear after your mentor accepts and your pod begins.'
                 : 'Your sessions and framework progress will appear here once your pod is formed.'}
@@ -272,11 +264,7 @@ function RequestWizard({
           <h2 className="panel-title">{request.status === 'accepted' ? 'Request accepted' : 'Request sent'}</h2>
           <p className="slate">
             {request.status === 'accepted'
-<<<<<<< HEAD
-              ? `${request.mentor?.name || 'Your mentor'} accepted your request. ${request.sessionsHeld || 0} of 4 sessions have been recorded.`
-=======
               ? `${request.mentor?.name || 'Your mentor'} accepted your request. Session details will appear here when they are recorded.`
->>>>>>> origin/vijay
               : `${request.mentor?.name || 'Your mentor'} will accept or decline your request.`}
           </p>
           <dl className="summary__list">
@@ -521,12 +509,6 @@ function ProblemPicker({ problems, departments, selected, suggest, dept, onDeptC
 
 function StudentProgress({ path, request }) {
   const framework = path ? FRAMEWORKS[path] : null;
-<<<<<<< HEAD
-  const progressMessage = request?.status === 'pending'
-    ? 'Your request is waiting for the mentor to accept. Session updates will appear once your pod starts.'
-    : request?.status === 'accepted'
-      ? `Your request was accepted by ${request.mentor?.name || 'your mentor'}. ${request.sessionsHeld || 0} of 4 sessions recorded.`
-=======
   const sessions = new Map((request?.sessions || []).map((session) => [session.number, session]));
   const progressStep = request?.progressStep || null;
   const progressMessage = request?.status === 'pending'
@@ -535,7 +517,6 @@ function StudentProgress({ path, request }) {
       ? sessions.size
         ? `${sessions.size} mentorship ${sessions.size === 1 ? 'session has' : 'sessions have'} been recorded by ${request.mentor?.name || 'your mentor'}.`
         : `Your request was accepted by ${request.mentor?.name || 'your mentor'}. Session progress has not been recorded yet.`
->>>>>>> origin/vijay
       : request?.status === 'declined'
         ? 'Your mentor declined this request. You can send a new request whenever you are ready.'
         : request?.status === 'withdrawn'
@@ -566,9 +547,6 @@ function StudentProgress({ path, request }) {
             </div>
             <Link to="/frameworks" className="text-link">Open the framework guide <Icon name="arrowRight" size={17} /></Link>
           </div>
-<<<<<<< HEAD
-          <p className="muted small">Progress is updated by your mentor as you work through the mentorship cycle.</p>
-=======
           <p className="muted small">
             {request?.status === 'accepted'
               ? progressStep
@@ -576,7 +554,6 @@ function StudentProgress({ path, request }) {
                 : 'Your mentor has not recorded framework progress yet.'
               : 'Framework progress will appear here after your mentor accepts your request.'}
           </p>
->>>>>>> origin/vijay
           <ol className="list-reset progress-steps" aria-label="Framework steps">
             {framework.letters.map((letter, index) => (
               <li className="progress-step" key={letter + index}>
@@ -586,19 +563,12 @@ function StudentProgress({ path, request }) {
                   <span className="muted small">
                     {request?.status !== 'accepted'
                       ? 'Not started'
-<<<<<<< HEAD
-                      : index + 1 < (request.progressStep || 1)
-                        ? 'Completed'
-                        : index + 1 === (request.progressStep || 1)
-                          ? 'In progress'
-=======
                       : !progressStep
                         ? 'Not recorded yet'
                       : index + 1 < progressStep
                         ? 'Completed'
                         : index + 1 === progressStep
                           ? 'Current step'
->>>>>>> origin/vijay
                           : 'Not started'}
                   </span>
                 </span>
@@ -618,19 +588,6 @@ function StudentProgress({ path, request }) {
               <span className="kicker" style={{ color: 'var(--gold-text)' }}>Session {session.session} · {session.phase}</span>
               <strong style={{ fontSize: 15 }}>{session.title}</strong>
               <span className="muted small">
-<<<<<<< HEAD
-                {request?.status === 'accepted' && session.session <= (request.sessionsHeld || 0) ? 'Completed' : 'Not started'}
-              </span>
-            </li>
-          ))}
-        </ol>
-        {request?.feedback ? (
-          <div className="summary__status">
-            <span className="kicker">LATEST MENTOR FEEDBACK</span>
-            <p>{request.feedback}</p>
-          </div>
-        ) : null}
-=======
                 {sessions.has(session.session)
                   ? `Held ${new Date(sessions.get(session.session).heldAt).toLocaleDateString()}`
                   : request?.status === 'accepted' ? 'Not recorded yet' : 'Not started'}
@@ -641,7 +598,6 @@ function StudentProgress({ path, request }) {
             </li>
           ))}
         </ol>
->>>>>>> origin/vijay
       </section>
     </main>
   );

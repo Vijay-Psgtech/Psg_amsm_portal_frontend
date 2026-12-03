@@ -23,8 +23,4 @@ export async function apiRequest(path, options = {}) {
     throw error;
   }
   return result;
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> origin/vijay

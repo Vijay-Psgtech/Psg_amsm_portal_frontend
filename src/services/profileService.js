@@ -18,8 +18,4 @@ export function registerProfile({ role, profile, password }) {
     method: 'POST',
     body: JSON.stringify({ role, profile, password }),
   });
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> origin/vijay
