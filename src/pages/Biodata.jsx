@@ -164,14 +164,6 @@ const FORMS = {
         { name: 'project', label: 'A project, internship or paper you could present', type: 'textarea', optional: true, wide: true, placeholder: 'You present this to your mentor in Session 2' },
       ],
     },
-    {
-      title: 'Session preferences',
-      fields: [
-        { name: 'format', label: 'Format', type: 'chips', wide: true, options: FORMATS },
-        { name: 'frequency', label: 'How often', type: 'chips', wide: true, options: ['Monthly', 'Fortnightly'] },
-        { name: 'consent', label: 'Share this profile with my mentor and my department tutor', missing: 'consent to share your profile', type: 'check', optional: true, wide: true },
-      ],
-    },
   ],
   coordinator: [
     {
@@ -199,6 +191,12 @@ const FORMS = {
 };
 
 const MULTI = new Set(['multichips']);
+const MENTEE_CONSENT_SECTION = {
+  title: 'Profile sharing',
+  fields: [
+    { name: 'consent', label: 'Share this profile with my mentor and my department tutor', missing: 'consent to share your profile', type: 'check', optional: true, wide: true },
+  ],
+};
 const emptyValue = (field) => (
   field.defaultValue !== undefined
     ? field.defaultValue
@@ -210,7 +208,11 @@ const emptyValue = (field) => (
           ? null
           : ''
 );
-const sectionsForRole = (role) => [...FORMS[role], ACCOUNT_SECTION];
+const sectionsForRole = (role) => [
+  ...FORMS[role],
+  ACCOUNT_SECTION,
+  ...(role === 'mentee' ? [MENTEE_CONSENT_SECTION] : []),
+];
 const initialValues = () =>
   Object.fromEntries(
     Object.entries(FORMS).map(([role, sections]) => {
@@ -274,7 +276,6 @@ function preview(role, v) {
       meta: [
         v.tutor && `Tutor: ${v.tutor}`,
         v.help.length > 0 && `Wants guidance on: ${v.help.join(', ').toLowerCase()}`,
-        v.format && `Prefers ${v.format.toLowerCase()}${v.frequency ? `, ${v.frequency.toLowerCase()}` : ''}`,
       ],
       text: v.project,
       placeholder: 'Your project, internship or paper appears here.',
