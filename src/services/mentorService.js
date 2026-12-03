@@ -18,8 +18,32 @@ export function updateMenteeProgress(requestId, progressStep) {
   });
 }
 
-export function recordMentorSession() {
-  return apiRequest('/mentor/sessions', { method: 'POST' });
+export function scheduleMentorSession(session) {
+  return apiRequest('/mentor/sessions/schedule', {
+    method: 'POST',
+    body: JSON.stringify(session),
+  });
+}
+
+export function cancelMentorSession(sessionNumber, note = '') {
+  return apiRequest(`/mentor/sessions/${sessionNumber}/cancel`, {
+    method: 'PATCH',
+    body: JSON.stringify({ note }),
+  });
+}
+
+export function recordMentorSession(sessionNumber, attendedRequestIds) {
+  return apiRequest('/mentor/sessions', {
+    method: 'POST',
+    body: JSON.stringify({ sessionNumber, attendedRequestIds }),
+  });
+}
+
+export function saveMenteeAssessment(requestId, assessment) {
+  return apiRequest(`/mentor/requests/${encodeURIComponent(requestId)}/assessment`, {
+    method: 'PUT',
+    body: JSON.stringify(assessment),
+  });
 }
 
 export function saveMentorFeedback(sessionNumber, feedback) {

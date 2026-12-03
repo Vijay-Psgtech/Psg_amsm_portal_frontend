@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Brand from './Brand.jsx';
 import Icon from './Icon.jsx';
 import MainNavigation from './MainNavigation.jsx';
+import NotificationCenter from './NotificationCenter.jsx';
 import { SHOW_SAMPLE_LABELS } from '../config.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { initials } from '../lib/format.js';
@@ -45,6 +46,7 @@ export default function PortalHeader({ user, tabs, view, showSampleLabel = SHOW_
           <Brand />
           <MainNavigation />
           <div className="portal-tools">
+            <NotificationCenter />
             <label className="portal-search">
               <Icon name="search" size={18} />
               <span className="sr-only">Search mentors or problems</span>

@@ -1,4 +1,13 @@
-export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
+const defaultApiUrl = import.meta.env.DEV && typeof window !== 'undefined'
+  ? `${window.location.protocol}//${window.location.hostname}:5000/api`
+  : 'http://localhost:5000/api';
+const configuredApiUrl = import.meta.env.VITE_API_URL || defaultApiUrl;
+const localHostname = typeof window !== 'undefined' ? window.location.hostname : '';
+const apiUrl = import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(localHostname)
+  ? configuredApiUrl.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)(?=[:/])/i, `$1${localHostname}`)
+  : configuredApiUrl;
+
+export const API_BASE_URL = apiUrl.replace(/\/+$/, '');
 
 export async function apiRequest(path, options = {}) {
   let response;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import PortalHeader from '../components/PortalHeader.jsx';
+import ConversationPanel from '../components/ConversationPanel.jsx';
 import Icon from '../components/Icon.jsx';
 import ToggleChip from '../components/ToggleChip.jsx';
 import StepChips, { StepLegend } from '../components/StepChips.jsx';
@@ -12,9 +13,12 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { cx, initials } from '../lib/format.js';
 import {
   getMentorDashboard,
+  cancelMentorSession,
   recordMentorSession,
   respondToMentorRequest,
+  saveMenteeAssessment,
   saveMentorFeedback,
+  scheduleMentorSession,
   suggestIndustryProblem,
   updateMenteeProgress,
 } from '../services/mentorService.js';
@@ -32,6 +36,11 @@ const TABS = [
 const MENTORS_PREVIEW = 3;
 const PROBLEMS_PREVIEW = 4;
 const ANNOTATIONS = ['Mentors and their profiles', 'Industry problems from every department', 'Mentee requests to accept', 'Mentee progress'];
+const toLocalDateTimeInput = (value) => {
+  const date = new Date(value);
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+  return date.toISOString().slice(0, 16);
+};
 
 export default function MentorPortal() {
   const { pathname } = useLocation();
@@ -83,6 +92,12 @@ export default function MentorPortal() {
   const session = dashboard?.sessionNumber || 1;
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [scheduleOpen, setScheduleOpen] = useState(true);
+  const [scheduleDate, setScheduleDate] = useState('');
+  const [meetingUrl, setMeetingUrl] = useState('');
+  const [attendance, setAttendance] = useState({});
+  const [assessmentDrafts, setAssessmentDrafts] = useState({});
+  const [activeConversation, setActiveConversation] = useState('');
 
   const mentorList = (dashboard?.mentors || []).filter(
     (m) => (track === 'all' || m.tracks.includes(track)) && (industry === 'all' || m.industry === industry)
@@ -101,6 +116,21 @@ export default function MentorPortal() {
   const lastHeld = Math.max(0, Math.min(4, session - 1));
   const sessionText = allHeld ? 'All 4 sessions held' : `Session ${session} of 4`;
   const nextSession = JOURNEY.find((item) => item.session === session);
+  const sessionRecord = members.flatMap((request) => request.sessions || []).find((item) => item.number === session);
+  const sessionScheduled = Boolean(sessionRecord?.scheduledAt && !sessionRecord.cancelledAt);
+  const sessionCancelled = Boolean(sessionRecord?.cancelledAt);
+  const sessionHeld = Boolean(sessionRecord?.heldAt);
+
+  useEffect(() => {
+    if (sessionRecord?.scheduledAt) {
+      setScheduleDate(toLocalDateTimeInput(sessionRecord.scheduledAt));
+      setMeetingUrl(sessionRecord.meetingUrl || '');
+      if (sessionRecord.cancelledAt) setScheduleOpen(true);
+    } else {
+      setScheduleDate('');
+      setMeetingUrl('');
+    }
+  }, [sessionRecord?.scheduledAt, sessionRecord?.meetingUrl]);
 
   const runAction = async (action, successMessage = '') => {
     setSaving(true);
@@ -110,8 +140,10 @@ export default function MentorPortal() {
       await action();
       if (successMessage) setSaved(successMessage);
       await refreshDashboard();
+      return true;
     } catch (error) {
       setActionError(error.message);
+      return false;
     } finally {
       setSaving(false);
     }
@@ -138,10 +170,42 @@ export default function MentorPortal() {
       setDept('all');
     }, 'Problem submitted for program review.');
   };
+  const saveSchedule = async () => {
+    if (!scheduleDate || !meetingUrl.trim()) return;
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const savedSchedule = await runAction(
+      () => scheduleMentorSession({
+        sessionNumber: session,
+        scheduledAt: new Date(scheduleDate).toISOString(),
+        timezone,
+        meetingUrl: meetingUrl.trim(),
+      }),
+      `Session ${session} schedule shared with your mentees.`
+    );
+    if (savedSchedule) setScheduleOpen(false);
+  };
   const recordSession = () => runAction(
-    () => recordMentorSession(),
+    () => recordMentorSession(
+      session,
+      members.filter((request) => attendance[request.id] !== false).map((request) => request.id)
+    ),
     `Session ${session} recorded for your mentees.`
   );
+  const cancelSession = () => runAction(
+    () => cancelMentorSession(session, 'Cancelled by mentor'),
+    `Session ${session} cancelled; your mentees were notified.`
+  );
+  const saveAssessment = (request) => {
+    const draft = assessmentDrafts[request.id] || {
+      rating: request.assessment?.rating || '',
+      notes: request.assessment?.notes || '',
+    };
+    if (!draft.rating) return;
+    runAction(
+      () => saveMenteeAssessment(request.id, { rating: Number(draft.rating), notes: draft.notes || '' }),
+      `Assessment saved for ${request.mentee?.name || 'mentee'}.`
+    );
+  };
   const savePodFeedback = () => {
     if (!feedback.trim() || !lastHeld || saving) return;
     runAction(async () => {
@@ -188,7 +252,13 @@ export default function MentorPortal() {
                     {nextSession ? `Session ${session}: ${nextSession.title}` : 'All four sessions are complete'}
                   </h2>
                   <p className="mentor-session__meta">
-                    {nextSession ? `${nextSession.phase} · Date and time to be confirmed · Online, 1.5–2 hours` : sessionText}
+                    {nextSession
+                      ? sessionCancelled
+                        ? `Cancelled · ${new Date(sessionRecord.scheduledAt).toLocaleString()}`
+                        : sessionScheduled
+                        ? `${nextSession.phase} · ${new Date(sessionRecord.scheduledAt).toLocaleString()} (${sessionRecord.timezone || 'local time'})`
+                        : `${nextSession.phase} · Date and time to be confirmed · Online, 1.5–2 hours`
+                      : sessionText}
                   </p>
                 </div>
                 <span className="mentor-session__number">{nextSession ? `0${session}` : '✓'}</span>
@@ -201,12 +271,55 @@ export default function MentorPortal() {
                       {nextSession.points.map((point) => <li key={point}>{point}</li>)}
                     </ul>
                   </div>
-                  <div className="row" style={{ '--gap': '8px' }}>
-                    <button type="button" className="btn btn--gold btn--sm" onClick={recordSession} disabled={!members.length || saving}>
-                      Mark Session {session} as held
-                    </button>
-                    <Link className="btn btn--session-quiet btn--sm" to="/mentor/mentees">Record mentee progress</Link>
-                  </div>
+                  {members.length ? (
+                    <div className="stack" style={{ '--gap': '10px' }}>
+                      {sessionScheduled && !sessionHeld ? (
+                        <div className="row" style={{ '--gap': '8px' }}>
+                          <a className="btn btn--outline btn--sm" href={sessionRecord.meetingUrl} target="_blank" rel="noreferrer">Open meeting link</a>
+                          <button type="button" className="btn btn--quiet btn--sm" onClick={() => setScheduleOpen((value) => !value)}>
+                            {scheduleOpen ? 'Hide schedule form' : 'Reschedule'}
+                          </button>
+                          <button type="button" className="btn btn--quiet btn--sm" disabled={saving} onClick={cancelSession}>Cancel session</button>
+                        </div>
+                      ) : null}
+                      {sessionCancelled ? <p className="status status--warn">This session was cancelled. Schedule a new time to notify your mentees.</p> : null}
+                      {!sessionHeld && scheduleOpen ? (
+                        <div className="schedule-form stack" style={{ '--gap': '8px' }}>
+                          <strong>{sessionScheduled ? 'Update session schedule' : `Schedule Session ${session}`}</strong>
+                          <label className="field__label" htmlFor="session-date">Date and time ({Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time'})</label>
+                          <input id="session-date" className="control" type="datetime-local" value={scheduleDate} onChange={(event) => setScheduleDate(event.target.value)} />
+                          <label className="field__label" htmlFor="session-link">Meeting link</label>
+                          <input id="session-link" className="control" type="url" value={meetingUrl || sessionRecord?.meetingUrl || ''} onChange={(event) => setMeetingUrl(event.target.value)} placeholder="Paste your Google Meet or Zoom link" />
+                          <button type="button" className="btn btn--gold btn--sm" disabled={!scheduleDate || !meetingUrl.trim() || saving} onClick={saveSchedule}>
+                            {saving ? 'Saving…' : sessionScheduled ? 'Update schedule and notify mentees' : 'Schedule and share'}
+                          </button>
+                          <p className="muted small">Calendar/email providers aren’t configured; this stores the schedule and sends an in-app alert.</p>
+                        </div>
+                      ) : null}
+                      {sessionScheduled && !sessionHeld ? (
+                        <>
+                          <strong>Attendance</strong>
+                          {members.map((request) => (
+                            <label className="row small" key={request.id} style={{ '--gap': '8px' }}>
+                              <input
+                                type="checkbox"
+                                checked={attendance[request.id] !== false}
+                                onChange={() => setAttendance((current) => ({ ...current, [request.id]: current[request.id] === false }))}
+                              />
+                              {request.mentee?.name || 'Mentee'} attended
+                            </label>
+                          ))}
+                          <button type="button" className="btn btn--gold btn--sm" onClick={recordSession} disabled={saving || new Date(sessionRecord.scheduledAt) > new Date()}>
+                            {saving ? 'Saving…' : `Mark Session ${session} as held`}
+                          </button>
+                        </>
+                      ) : null}
+                      {sessionHeld ? <p className="mentor-session__meta">Session recorded. Attendance is available in each mentee’s history.</p> : null}
+                      <Link className="btn btn--session-quiet btn--sm" to="/mentor/mentees">Assess mentees and message them</Link>
+                    </div>
+                  ) : (
+                    <p className="muted small">Accept a mentee request before scheduling a session.</p>
+                  )}
                 </>
               ) : (
                 <p className="mentor-session__meta">Your pod has completed the planned mentorship cycle.</p>
@@ -515,22 +628,99 @@ export default function MentorPortal() {
             if (!p) return null;
             const f = FRAMEWORKS[request.path] || FRAMEWORKS.STAR;
             return (
-              <div key={request.id} className="progress-row">
-                <span className="row" style={{ '--gap': '8px', flexWrap: 'nowrap', minWidth: 0 }}>
-                  <span className="avatar avatar--sm tone-navy" aria-hidden="true">{initials(p.name)}</span>
-                  <span className="stack" style={{ '--gap': '0', minWidth: 0 }}>
-                    <strong style={{ fontSize: 15 }}>{p.name}</strong>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: f.ink }}>{f.key} · {f.name}</span>
+              <article key={request.id} className="mentee-detail stack">
+                <div className="progress-row">
+                  <span className="row" style={{ '--gap': '8px', flexWrap: 'nowrap', minWidth: 0 }}>
+                    <span className="avatar avatar--sm tone-navy" aria-hidden="true">{initials(p.name)}</span>
+                    <span className="stack" style={{ '--gap': '0', minWidth: 0 }}>
+                      <strong style={{ fontSize: 15 }}>{p.name}</strong>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: f.ink }}>{f.key} · {f.name}</span>
+                    </span>
                   </span>
-                </span>
-                <StepChips
-                  large
-                  fw={request.path}
-                  name={p.name}
-                  reached={request.progressStep || 0}
-                  onSelect={(no) => updateProgress(request.id, no)}
-                />
-              </div>
+                  <StepChips
+                    large
+                    fw={request.path}
+                    name={p.name}
+                    reached={request.progressStep || 0}
+                    onSelect={(no) => updateProgress(request.id, no)}
+                  />
+                </div>
+                <div className="assessment-grid">
+                  <div className="field">
+                    <label className="field__label" htmlFor={`rating-${request.id}`}>Overall rating (1–5)</label>
+                    <select
+                      id={`rating-${request.id}`}
+                      className="control"
+                      value={assessmentDrafts[request.id]?.rating ?? request.assessment?.rating ?? ''}
+                      onChange={(event) => {
+                        const current = assessmentDrafts[request.id] || {
+                          rating: request.assessment?.rating || '',
+                          notes: request.assessment?.notes || '',
+                        };
+                        setAssessmentDrafts((drafts) => ({ ...drafts, [request.id]: { ...current, rating: event.target.value } }));
+                      }}
+                    >
+                      <option value="">Not assessed</option>
+                      {[1, 2, 3, 4, 5].map((rating) => <option key={rating} value={rating}>{rating} / 5</option>)}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label className="field__label" htmlFor={`assessment-notes-${request.id}`}>Private mentor notes</label>
+                    <textarea
+                      id={`assessment-notes-${request.id}`}
+                      className="control"
+                      rows={2}
+                      maxLength={2000}
+                      value={assessmentDrafts[request.id]?.notes ?? request.assessment?.notes ?? ''}
+                      onChange={(event) => {
+                        const current = assessmentDrafts[request.id] || {
+                          rating: request.assessment?.rating || '',
+                          notes: request.assessment?.notes || '',
+                        };
+                        setAssessmentDrafts((drafts) => ({ ...drafts, [request.id]: { ...current, notes: event.target.value } }));
+                      }}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn--navy btn--sm"
+                    disabled={saving || !(assessmentDrafts[request.id]?.rating ?? request.assessment?.rating)}
+                    onClick={() => saveAssessment(request)}
+                  >
+                    Save assessment
+                  </button>
+                </div>
+                {(request.assessmentHistory || []).length > 1 ? (
+                  <p className="muted small">
+                    Previous ratings: {request.assessmentHistory.slice(0, -1).map((entry) => `${entry.rating}/5 (${new Date(entry.updatedAt).toLocaleDateString()})`).join(' · ')}
+                  </p>
+                ) : null}
+                {(request.sessions || []).some((item) => item.heldAt) ? (
+                  <p className="muted small">
+                    Attendance: {(request.sessions || []).filter((item) => item.heldAt)
+                      .map((item) => `Session ${item.number}: ${item.attendance || 'not recorded'} (${new Date(item.heldAt).toLocaleDateString()})`)
+                      .join(' · ')}
+                  </p>
+                ) : null}
+                <div className="row">
+                  <button
+                    type="button"
+                    className="btn btn--outline btn--sm"
+                    aria-expanded={activeConversation === request.id}
+                    onClick={() => setActiveConversation((current) => current === request.id ? '' : request.id)}
+                  >
+                    {activeConversation === request.id ? 'Close messages' : `Message ${p.name}`}
+                  </button>
+                </div>
+                {activeConversation === request.id ? (
+                  <ConversationPanel
+                    requestId={request.id}
+                    userId={user.id}
+                    personName={p.name}
+                    onClose={() => setActiveConversation('')}
+                  />
+                ) : null}
+              </article>
             );
           })}
           {members.length === 0 ? <p className="empty">Mentee progress will appear here when students join your pod.</p> : null}
