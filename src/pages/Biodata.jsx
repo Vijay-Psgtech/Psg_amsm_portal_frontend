@@ -373,7 +373,8 @@ export default function Biodata() {
     setError('');
   };
   const setField = (name) => (value) => {
-    setValues((current) => ({ ...current, [activeRole]: { ...current[activeRole], [name]: value } }));
+    const nextValue = name === 'mobile' ? String(value).replace(/\D/g, '').slice(0, 10) : value;
+    setValues((current) => ({ ...current, [activeRole]: { ...current[activeRole], [name]: nextValue } }));
     setError('');
   };
   const submit = async (event) => {
