@@ -727,3 +727,294 @@
     margin-left: 0;
   }
 }
+
+.notification-center {
+  position: relative;
+}
+.notification-center__toggle {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  padding: 8px 12px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  font-weight: 700;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.notification-center__toggle:hover,
+.notification-center__toggle[aria-expanded="true"] {
+  border-color: rgba(255, 255, 255, 0.38);
+  background: rgba(255, 255, 255, 0.15);
+}
+.notification-center__count {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--gold-ink);
+  font-size: 11px;
+}
+.notification-center__panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(360px, calc(100vw - 24px));
+  max-height: 70vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  color: var(--navy);
+  box-shadow: 0 12px 32px rgb(20 35 60 / 16%);
+}
+.notification-center__list {
+  display: grid;
+  gap: 8px;
+}
+.notification-center__item {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--navy);
+  text-align: left;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.notification-center__item:hover {
+  border-color: var(--gold);
+}
+.notification-center__item.is-unread {
+  border-color: var(--gold);
+  background: #fffaf0;
+}
+.notification-center__item time {
+  color: var(--slate);
+  font-size: 12px;
+}
+.conversation {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(27, 42, 74, 0.05);
+}
+.conversation__messages {
+  display: grid;
+  gap: 8px;
+  max-height: 340px;
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid #e5eaf2;
+  border-radius: 14px;
+  background: #f5f7fb;
+}
+.conversation__message {
+  justify-self: start;
+  max-width: min(90%, 520px);
+  display: grid;
+  gap: 3px;
+  padding: 11px 13px;
+  border: 1px solid #e8edf4;
+  border-radius: 14px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.conversation__message.is-mine {
+  justify-self: end;
+  border-color: #d6e0ef;
+  background: #eaf0f8;
+}
+.conversation__message time {
+  color: var(--slate);
+  font-size: 11px;
+}
+.mentee-detail {
+  gap: 16px;
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+  box-shadow: 0 5px 16px rgba(27, 42, 74, 0.045);
+}
+.mentee-detail:first-of-type {
+  margin-top: 0;
+}
+.mentee-detail .progress-row {
+  padding: 12px;
+  border: 1px solid #e8edf4;
+  background: #f8fafd;
+}
+.assessment-grid {
+  display: grid;
+  grid-template-columns: minmax(140px, 0.6fr) minmax(200px, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #e8edf4;
+  border-radius: 14px;
+  background: #fbfcfe;
+}
+.assessment-grid .field {
+  align-self: stretch;
+}
+.assessment-grid .btn {
+  min-height: 44px;
+}
+.assessment-result {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid #dfe7f1;
+  border-radius: 14px;
+  background: #f7f9fc;
+}
+.assessment-result > strong {
+  color: var(--navy);
+  font-size: 18px;
+}
+.student-history {
+  margin-top: 20px;
+}
+.student-history__item {
+  display: grid;
+  gap: 3px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.schedule-form {
+  padding: 18px;
+  border: 1px solid #e3e9f1;
+  border-radius: 16px;
+  background: #fff;
+}
+.mentor-session .schedule-form {
+  gap: 10px;
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+}
+.mentor-session .schedule-form strong {
+  font-size: 16px;
+}
+.mentor-session .schedule-form .field__label {
+  color: rgba(255, 255, 255, 0.88);
+}
+.mentor-session .schedule-form .muted {
+  color: rgba(255, 255, 255, 0.7);
+}
+.mentor-session .schedule-form .control {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.mentor-session {
+  overflow: hidden;
+  box-shadow: 0 16px 36px rgba(20, 35, 60, 0.16);
+}
+.seat-meter {
+  padding: 14px 16px;
+  background: #fbfcfe;
+}
+.session-item {
+  padding: 16px;
+  border-color: #e4e9f1;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(27, 42, 74, 0.035);
+}
+.session-item--scheduled {
+  border-color: #cbd9ea;
+  background: linear-gradient(135deg, #fff 0%, #f7f9fc 100%);
+}
+.session-details {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 6px;
+}
+.session-details__when,
+.session-details__join {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid #e4e9f1;
+  border-radius: 12px;
+  background: #fff;
+}
+.session-details__when strong {
+  color: var(--navy);
+  font-size: 15px;
+}
+.session-details__join {
+  color: var(--navy);
+  text-decoration: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.session-details__join:hover {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(46, 94, 140, 0.08);
+}
+.session-details__join strong {
+  color: var(--blue);
+  font-size: 14px;
+}
+.session-details__join span {
+  overflow-wrap: anywhere;
+  color: var(--slate);
+  font-size: 12px;
+  line-height: 1.4;
+  text-decoration: underline;
+}
+.student-progress-record {
+  gap: 20px;
+  margin-bottom: 16px;
+  padding: 26px;
+}
+
+@media (max-width: 760px) {
+  .assessment-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .student-progress-record {
+    padding: 20px;
+  }
+}
+
+@media (max-width: 560px) {
+  .mentee-detail {
+    padding: 14px;
+  }
+
+  .mentee-detail .progress-row {
+    align-items: flex-start;
+  }
+
+  .notification-center__panel {
+    right: -72px;
+  }
+
+  .conversation {
+    padding: 12px;
+  }
+
+  .session-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

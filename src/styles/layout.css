@@ -82,6 +82,16 @@
 .site-header__login {
   margin-left: 6px;
 }
+.site-header__account {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 14px;
+  margin-left: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
 .header-link {
   display: inline-flex;
   align-items: center;
@@ -330,6 +340,9 @@
     color: var(--navy);
   }
   .site-header__login {
+    margin-left: auto;
+  }
+  .site-header__account {
     margin-left: auto;
   }
   .portal-tools {

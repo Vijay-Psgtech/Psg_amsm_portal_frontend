@@ -1,11 +1,14 @@
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SiteHeader from '../components/SiteHeader.jsx';
 import SiteFooter from '../components/SiteFooter.jsx';
 import Icon from '../components/Icon.jsx';
-import { HERO_IMAGE, HERO_IMAGE_ALT } from '../config.js';
-import { MISSION, ORIGIN, ORIGIN_STEPS, VISION } from '../data/content.js';
+import { HERO_IMAGE, HERO_IMAGE_ALT, ROLE_HOME } from '../config.js';
+import { JOURNEY, MISSION, ORIGIN, ORIGIN_STEPS, VISION } from '../data/content.js';
 import { PODS } from '../data/pods.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import { applyFilters, DEFAULT_FILTERS, keyFigures } from '../lib/dashboard.js';
+import { getMentorDashboard } from '../services/mentorService.js';
 import usePageTitle from '../lib/usePageTitle.js';
 import './home.css';
 
@@ -44,42 +47,77 @@ const ABOUT_CARDS = [
 ];
 
 export default function Home() {
-  usePageTitle();
+  const { user, status } = useAuth();
+  const signedIn = status === 'authenticated';
+  const isMentor = signedIn && user?.role === 'mentor';
+  usePageTitle(isMentor ? 'Mentor home' : undefined);
 
   return (
     <>
       <SiteHeader />
       <main>
-        <Hero />
-        <ImpactStrip />
+        {isMentor ? <MentorHome user={user} /> : <Hero user={signedIn ? user : null} status={status} />}
+        {!signedIn && status === 'unauthenticated' ? <ImpactStrip /> : null}
         <VisionMission />
         <AboutCards />
-        <ProgramEntry />
-        <JoinCta />
+        {!signedIn && status === 'unauthenticated' ? (
+          <>
+            <ProgramEntry />
+            <JoinCta />
+          </>
+        ) : null}
       </main>
       <SiteFooter />
     </>
   );
 }
 
-function Hero() {
+const PORTAL_INFO = {
+  mentee: { label: 'Student portal', path: ROLE_HOME.student },
+  coordinator: { label: 'Coordinator dashboard', path: ROLE_HOME.coordinator },
+  principal: { label: 'Principal portal', path: ROLE_HOME.principal },
+};
+
+function Hero({ user, status }) {
+  const name = user?.profile?.name || user?.name || 'there';
+  const portal = user ? PORTAL_INFO[user.role] : null;
+
   return (
     <section className="home-hero" aria-labelledby="hero-title">
       <div className="container home-hero__inner">
         <div className="home-hero__copy">
-          <p className="eyebrow">From classroom learning to industry readiness</p>
-          <h1 id="hero-title" className="h1">Mentor – Mentee program at PSG Tech</h1>
-          <p className="lead">
-            An alumni-led bridge between academia and industry. PSG Tech alumni mentor pre-final year students in
-            small pods, helping them understand what industry expects and plan their early careers.
+          <p className="eyebrow">
+            {user ? 'YOUR PROGRAM SPACE' : 'From classroom learning to industry readiness'}
           </p>
-          <div className="row home-hero__actions">
-            <Link to="/student/request" className="btn btn--gold btn--lg">
-              Request a mentor <Icon name="arrowRight" size={20} strokeWidth={2.2} />
-            </Link>
-            <Link to="/profile?role=mentor" className="btn btn--outline btn--lg">Become a mentor</Link>
-          </div>
-          <p className="muted">Four digital sessions over three months · One mentor · Five students · One tutor</p>
+          <h1 id="hero-title" className="h1">
+            {user ? `Welcome back, ${name}` : 'Mentor – Mentee program at PSG Tech'}
+          </h1>
+          <p className="lead">
+            {user
+              ? 'Your account is ready. Continue to your portal to view your program activity and updates.'
+              : 'An alumni-led bridge between academia and industry. PSG Tech alumni mentor pre-final year students in small pods, helping them understand what industry expects and plan their early careers.'}
+          </p>
+          {user && portal ? (
+            <div className="row home-hero__actions">
+              <Link to={portal.path} className="btn btn--gold btn--lg">
+                Open {portal.label} <Icon name="arrowRight" size={20} strokeWidth={2.2} />
+              </Link>
+            </div>
+          ) : !user && status === 'unauthenticated' ? (
+            <>
+              <div className="row home-hero__actions">
+                <Link to="/student/request" className="btn btn--gold btn--lg">
+                  Request a mentor <Icon name="arrowRight" size={20} strokeWidth={2.2} />
+                </Link>
+                <Link to="/profile?role=mentor" className="btn btn--outline btn--lg">Become a mentor</Link>
+              </div>
+              <p className="muted">Four digital sessions over three months · One mentor · Five students · One tutor</p>
+            </>
+          ) : (
+            <p className="muted" role="status">
+              {status === 'loading' ? 'Checking your sign-in…' : 'Your sign-in could not be verified. Please sign in again.'}
+            </p>
+          )}
         </div>
         <div className="home-hero__media">
           <img className="home-hero__img" src={HERO_IMAGE} alt={HERO_IMAGE_ALT} width="1252" height="704" />
@@ -88,6 +126,120 @@ function Hero() {
             <span className="stack" style={{ '--gap': '2px' }}>
               <span className="eyebrow eyebrow--light" style={{ fontSize: 12 }}>One pod</span>
               <span className="serif home-hero__badge-text">1 mentor · 5 students · 1 tutor</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function MentorHome({ user }) {
+  const [dashboard, setDashboard] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      setDashboard(await getMentorDashboard());
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to load your mentor activity.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const name = user.profile?.name || user.name || 'Mentor';
+  const firstName = name.trim().split(/\s+/)[0];
+  const requests = dashboard?.requests || [];
+  const members = requests.filter((request) => request.status === 'accepted');
+  const pending = requests.filter((request) => request.status === 'pending');
+  const sessionNumber = dashboard?.sessionNumber || 1;
+  const sessionsComplete = Math.min(4, sessionNumber - 1);
+  const nextSession = JOURNEY.find((session) => session.session === sessionNumber);
+  const lastSession = members
+    .flatMap((request) => request.sessions || [])
+    .filter((session) => session.heldAt)
+    .sort((left, right) => new Date(right.heldAt) - new Date(left.heldAt))[0];
+
+  return (
+    <section className="home-hero home-mentor" aria-labelledby="hero-title">
+      <div className="container home-hero__inner">
+        <div className="home-hero__copy">
+          <p className="eyebrow">MENTOR PORTAL</p>
+          <h1 id="hero-title" className="h1">Welcome back, {firstName}</h1>
+          <p className="lead">Your pod, mentorship sessions and requests, all in one place.</p>
+
+          {error ? (
+            <div className="home-mentor__error" role="alert">
+              <span>{error}</span>
+              <button type="button" className="btn btn--outline btn--sm" onClick={refresh} disabled={loading}>
+                {loading ? 'Retrying…' : 'Try again'}
+              </button>
+            </div>
+          ) : loading ? (
+            <p className="muted" role="status">Loading your live mentor activity…</p>
+          ) : dashboard ? (
+            <>
+              <div className="home-mentor__metrics" aria-label="Your mentorship summary">
+                <div className="home-mentor__metric">
+                  <span className="eyebrow">SESSIONS</span>
+                  <strong>{sessionsComplete} of 4</strong>
+                  <span>completed</span>
+                </div>
+                <div className="home-mentor__metric">
+                  <span className="eyebrow">ACTIVE MENTEES</span>
+                  <strong>{members.length} of {dashboard.podCapacity}</strong>
+                  <span>in your pod</span>
+                </div>
+                <div className="home-mentor__metric">
+                  <span className="eyebrow">REQUESTS</span>
+                  <strong>{pending.length}</strong>
+                  <span>awaiting your response</span>
+                </div>
+              </div>
+
+              <section className="home-mentor__session" aria-label="Session details">
+                <p className="eyebrow">{nextSession ? `NEXT SESSION · ${nextSession.phase}` : 'PROGRAM UPDATE'}</p>
+                <h2>{nextSession ? `Session ${sessionNumber}: ${nextSession.title}` : 'All four sessions are complete'}</h2>
+                <p>
+                  {nextSession
+                    ? `${nextSession.outcome}. Date and time can be coordinated with your pod.`
+                    : 'Your mentorship session plan is complete.'}
+                </p>
+                {nextSession ? (
+                  <ul className="home-mentor__agenda">
+                    {nextSession.points.map((point) => <li key={point}>{point}</li>)}
+                  </ul>
+                ) : null}
+                {lastSession ? (
+                  <p className="home-mentor__last-session">
+                    Last recorded: Session {lastSession.number} · {new Date(lastSession.heldAt).toLocaleDateString()}
+                  </p>
+                ) : null}
+              </section>
+            </>
+          ) : null}
+
+          <div className="row home-hero__actions">
+            <Link to="/mentor" className="btn btn--gold btn--lg">
+              Open mentor dashboard <Icon name="arrowRight" size={20} strokeWidth={2.2} />
+            </Link>
+            <Link to="/profile?role=mentor" className="btn btn--outline btn--lg">Edit my profile</Link>
+          </div>
+        </div>
+        <div className="home-hero__media">
+          <img className="home-hero__img" src={HERO_IMAGE} alt={HERO_IMAGE_ALT} width="1252" height="704" />
+          <div className="home-hero__badge">
+            <span className="icon-circle tone-gold"><Icon name="monitor" size={22} /></span>
+            <span className="stack" style={{ '--gap': '2px' }}>
+              <span className="eyebrow eyebrow--light" style={{ fontSize: 12 }}>MENTORSHIP JOURNEY</span>
+              <span className="serif home-hero__badge-text">{loading || !dashboard ? 'Four sessions · Real progress' : nextSession ? `Session ${sessionNumber} of 4` : 'Journey complete'}</span>
             </span>
           </div>
         </div>

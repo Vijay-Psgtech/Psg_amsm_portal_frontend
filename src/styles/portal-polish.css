@@ -197,6 +197,19 @@ body {
     padding-block: 10px;
   }
 
+  .brand {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .brand__name {
+    max-width: calc(100vw - 120px);
+    overflow: hidden;
+    font-size: clamp(16px, 4.5vw, 19px);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .portal-tools {
     width: auto;
     margin-left: auto;

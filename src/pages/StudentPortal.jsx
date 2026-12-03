@@ -4,6 +4,7 @@ import PortalHeader from '../components/PortalHeader.jsx';
 import SiteFooter from '../components/SiteFooter.jsx';
 import Icon from '../components/Icon.jsx';
 import { TrackChip } from '../components/FrameworkChip.jsx';
+import ConversationPanel from '../components/ConversationPanel.jsx';
 import { JOURNEY } from '../data/content.js';
 import { FRAMEWORKS, FRAMEWORK_KEYS } from '../data/taxonomy.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -19,6 +20,11 @@ const TABS = [
 ];
 const SUGGEST = 'mentor';
 const pathLabel = (key) => `${key} · ${FRAMEWORKS[key].name}`;
+const formatSessionDateTime = (session) => new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  ...(session.timezone ? { timeZone: session.timezone } : {}),
+}).format(new Date(session.scheduledAt));
 
 export default function StudentPortal() {
   const { pathname } = useLocation();
@@ -52,9 +58,18 @@ export default function StudentPortal() {
     refreshStudentDashboard();
   }, [refreshStudentDashboard]);
 
-  const request = dashboard?.request || null;
-  const activeRequest = request?.status === 'pending' || request?.status === 'accepted';
+  const requests = dashboard?.requests || (dashboard?.request ? [dashboard.request] : []);
+  const request = dashboard?.request || requests[0] || null;
+  const activeRequest = request?.status === 'pending';
   const sent = request?.status === 'pending';
+  useEffect(() => {
+    if (view === 'request' && !sent) {
+      setWizardStep(1);
+      setMentorId('');
+      setProblemId('');
+      setNote('');
+    }
+  }, [view, sent, request?.id]);
   const currentPath = request?.path || path;
   const f = path ? FRAMEWORKS[path] : null;
   const mentorsFromDatabase = dashboard?.mentors || [];
@@ -124,9 +139,9 @@ export default function StudentPortal() {
           </div>
         </main>
       ) : view === 'overview' ? (
-        <StudentOverview name={studentName} request={request} actionError={studentRequestError?.message} />
+        <StudentOverview name={studentName} request={request} requests={requests} actionError={studentRequestError?.message} />
       ) : view === 'progress' ? (
-        <StudentProgress path={currentPath} request={request} />
+        <StudentProgress path={currentPath} request={request} requests={requests} userId={user?.id} />
       ) : (
         <RequestWizard
           path={path}
@@ -169,7 +184,7 @@ export default function StudentPortal() {
   );
 }
 
-function StudentOverview({ name, request, actionError }) {
+function StudentOverview({ name, request, requests, actionError }) {
   const active = request?.status === 'pending' || request?.status === 'accepted';
   const statusLabel = {
     pending: 'Awaiting response',
@@ -214,7 +229,11 @@ function StudentOverview({ name, request, actionError }) {
             </p>
           )}
           <Link to="/student/request" className="btn btn--gold btn--lg" style={{ alignSelf: 'flex-start' }}>
-            {active ? 'Review your request' : request ? 'Send another request' : 'Start a request'} <Icon name="arrowRight" size={20} />
+            {request?.status === 'pending'
+              ? 'Review pending request'
+              : request?.status === 'accepted'
+                ? 'Request another mentor'
+                : request ? 'Send another request' : 'Start a request'} <Icon name="arrowRight" size={20} />
           </Link>
         </section>
         <section className="panel student-overview-card" aria-labelledby="student-progress-title">
@@ -232,6 +251,18 @@ function StudentOverview({ name, request, actionError }) {
           <Link to="/student/progress" className="text-link">View my progress <Icon name="arrowRight" size={18} /></Link>
         </section>
       </div>
+      <section className="panel student-history" aria-labelledby="student-history-title">
+        <div>
+          <p className="kicker">MENTORSHIP HISTORY</p>
+          <h2 id="student-history-title" className="panel-title">All mentor requests</h2>
+        </div>
+        {requests.length ? requests.map((item) => (
+          <div className="student-history__item" key={item.id}>
+            <strong>{item.mentor?.name || 'Mentor request'} · {pathLabel(item.path)}</strong>
+            <span className="muted small">{item.status} · {new Date(item.createdAt).toLocaleDateString()}</span>
+          </div>
+        )) : <p className="empty">Your mentorship history will appear here when you send a request.</p>}
+      </section>
     </main>
   );
 }
@@ -507,52 +538,78 @@ function ProblemPicker({ problems, departments, selected, suggest, dept, onDeptC
   );
 }
 
-function StudentProgress({ path, request }) {
-  const framework = path ? FRAMEWORKS[path] : null;
-  const sessions = new Map((request?.sessions || []).map((session) => [session.number, session]));
-  const progressStep = request?.progressStep || null;
-  const progressMessage = request?.status === 'pending'
-    ? 'Your request is waiting for the mentor to accept. Session updates will appear once your pod starts.'
-    : request?.status === 'accepted'
-      ? sessions.size
-        ? `${sessions.size} mentorship ${sessions.size === 1 ? 'session has' : 'sessions have'} been recorded by ${request.mentor?.name || 'your mentor'}.`
-        : `Your request was accepted by ${request.mentor?.name || 'your mentor'}. Session progress has not been recorded yet.`
-      : request?.status === 'declined'
-        ? 'Your mentor declined this request. You can send a new request whenever you are ready.'
-        : request?.status === 'withdrawn'
-          ? 'This request was withdrawn. Send a new request whenever you are ready.'
-          : 'No pod progress yet. Request a mentor to get started.';
+function StudentProgress({ path, request, requests, userId }) {
+  const history = requests.length ? requests : request ? [request] : [];
   return (
     <main className="container page-main">
       <header className="page-title">
         <p className="eyebrow">STUDENT PORTAL</p>
-        <h1 className="h2">My progress</h1>
+        <h1 className="h2">My progress and mentorship history</h1>
         <p className="sub" style={{ fontSize: 18 }}>
-          {framework ? pathLabel(path) : 'Your sessions and framework steps will appear here when your pod begins.'}
-          {request?.mentor ? ` · Request with ${request.mentor.name}` : ''}
+          {history.length
+            ? `${history.length} mentor ${history.length === 1 ? 'relationship or request' : 'relationships and requests'}`
+            : path ? pathLabel(path) : 'Your sessions and framework steps will appear here when your pod begins.'}
         </p>
       </header>
-      <p className={cx('status', request?.status === 'pending' && 'status--warn')}>
-        {progressMessage}
-        {!request || request.status === 'declined' || request.status === 'withdrawn'
-          ? <> <Link to="/student/request">Request a mentor</Link></>
-          : null}
-      </p>
+      {history.map((item) => <StudentProgressRecord key={item.id} request={item} userId={userId} />)}
+      {history.length === 0 ? (
+        <p className="status">No mentor requests yet. <Link to="/student/request">Request a mentor</Link></p>
+      ) : null}
+    </main>
+  );
+}
+
+function StudentProgressRecord({ request, userId }) {
+  const [conversationOpen, setConversationOpen] = useState(false);
+  const framework = FRAMEWORKS[request.path];
+  const sessions = new Map((request.sessions || []).map((session) => [session.number, session]));
+  const progressStep = request.progressStep || null;
+  const statusMessages = {
+    pending: 'Waiting for the mentor to respond.',
+    accepted: 'Your mentorship is active.',
+    declined: 'This request was declined.',
+    withdrawn: 'This request was withdrawn.',
+  };
+  const recordedSessions = [...sessions.values()].filter((session) => session.heldAt).length;
+  return (
+    <article className="panel stack student-progress-record">
+      <header className="row row--between">
+        <div>
+          <p className="kicker">{framework ? pathLabel(request.path) : 'MENTORSHIP REQUEST'}</p>
+          <h2 className="panel-title">{request.mentor?.name || 'Mentor request'}</h2>
+        </div>
+        <span className={cx('chip', request.status === 'accepted' ? 'chip--good' : request.status === 'pending' ? 'chip--gold' : 'chip--muted')}>
+          {request.status}
+        </span>
+      </header>
+      <p className="slate">{statusMessages[request.status] || 'Mentorship status updated.'}</p>
+      {request.status === 'accepted' && request.assessment?.rating ? (
+        <section className="assessment-result" aria-label="Mentor assessment">
+          <strong>Mentor assessment: {request.assessment.rating} / 5</strong>
+          <span className="muted small">Updated {new Date(request.assessment.updatedAt).toLocaleDateString()}. Private mentor notes are not shown here.</span>
+          {(request.assessmentHistory || []).length > 1 ? (
+            <ol className="assessment-history">
+              {request.assessmentHistory.map((entry, index) => (
+                <li key={`${entry.updatedAt}-${index}`}>
+                  {entry.rating} / 5 · {new Date(entry.updatedAt).toLocaleDateString()}
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </section>
+      ) : null}
       {framework ? (
-        <section className="panel stack" aria-labelledby="framework-steps-title">
-          <div className="panel__head">
-            <div>
-              <p className="kicker">{framework.key} · {framework.sub}</p>
-              <h2 id="framework-steps-title" className="panel__title">{framework.key} steps</h2>
-            </div>
-            <Link to="/frameworks" className="text-link">Open the framework guide <Icon name="arrowRight" size={17} /></Link>
+        <section className="stack" aria-label={`${framework.key} framework progress`}>
+          <div className="row row--between">
+            <h3 className="panel-title">{framework.key} framework progress</h3>
+            <Link to="/frameworks" className="text-link">Framework guide <Icon name="arrowRight" size={17} /></Link>
           </div>
           <p className="muted small">
-            {request?.status === 'accepted'
+            {request.status === 'accepted'
               ? progressStep
                 ? `Your mentor has recorded progress through ${framework.steps[progressStep - 1]}.`
                 : 'Your mentor has not recorded framework progress yet.'
-              : 'Framework progress will appear here after your mentor accepts your request.'}
+              : 'Framework progress appears after your mentor accepts the request.'}
           </p>
           <ol className="list-reset progress-steps" aria-label="Framework steps">
             {framework.letters.map((letter, index) => (
@@ -561,15 +618,15 @@ function StudentProgress({ path, request }) {
                 <span className="stack" style={{ '--gap': 0 }}>
                   <strong style={{ fontSize: 15 }}>{framework.steps[index]}</strong>
                   <span className="muted small">
-                    {request?.status !== 'accepted'
+                    {request.status !== 'accepted'
                       ? 'Not started'
                       : !progressStep
                         ? 'Not recorded yet'
-                      : index + 1 < progressStep
-                        ? 'Completed'
-                        : index + 1 === progressStep
-                          ? 'Current step'
-                          : 'Not started'}
+                        : index + 1 < progressStep
+                          ? 'Completed'
+                          : index + 1 === progressStep
+                            ? 'Current step'
+                            : 'Not started'}
                   </span>
                 </span>
               </li>
@@ -577,28 +634,77 @@ function StudentProgress({ path, request }) {
           </ol>
         </section>
       ) : null}
-      <section className="panel stack" aria-labelledby="sessions-title">
+      <section className="stack" aria-label="Mentorship sessions">
         <div>
           <p className="kicker">SESSIONS</p>
-          <h2 id="sessions-title" className="panel__title">The mentorship journey</h2>
+          <h3 className="panel-title">The mentorship journey</h3>
         </div>
         <ol className="list-reset session-list">
-          {JOURNEY.map((session) => (
-            <li key={session.session} className="session-item">
-              <span className="kicker" style={{ color: 'var(--gold-text)' }}>Session {session.session} · {session.phase}</span>
-              <strong style={{ fontSize: 15 }}>{session.title}</strong>
-              <span className="muted small">
-                {sessions.has(session.session)
-                  ? `Held ${new Date(sessions.get(session.session).heldAt).toLocaleDateString()}`
-                  : request?.status === 'accepted' ? 'Not recorded yet' : 'Not started'}
-              </span>
-              {sessions.get(session.session)?.feedback ? (
-                <span className="muted small">Mentor feedback: {sessions.get(session.session).feedback}</span>
-              ) : null}
-            </li>
-          ))}
+          {JOURNEY.map((journeySession) => {
+            const session = sessions.get(journeySession.session);
+            return (
+              <li
+                key={journeySession.session}
+                className={`session-item${session?.scheduledAt && !session.cancelledAt ? ' session-item--scheduled' : ''}`}
+              >
+                <span className="kicker" style={{ color: 'var(--gold-text)' }}>Session {journeySession.session} · {journeySession.phase}</span>
+                <strong style={{ fontSize: 15 }}>{journeySession.title}</strong>
+                {session?.cancelledAt ? (
+                  <span className="status status--warn">
+                    Cancelled {new Date(session.cancelledAt).toLocaleDateString()}
+                    {session.cancellationNote ? ` · ${session.cancellationNote}` : ''}
+                  </span>
+                ) : session?.scheduledAt ? (
+                  <div className="session-details">
+                    <div className="session-details__when">
+                      <span className="kicker">DATE &amp; TIME</span>
+                      <strong>{formatSessionDateTime(session)}</strong>
+                      <span className="muted small">{session.timezone || 'Your local time'}</span>
+                    </div>
+                    {session.meetingUrl ? (
+                      <a className="session-details__join" href={session.meetingUrl} target="_blank" rel="noreferrer">
+                        <strong>Join meeting</strong>
+                        <span>{session.meetingUrl}</span>
+                      </a>
+                    ) : (
+                      <p className="muted small">The meeting link will appear here once your mentor adds it.</p>
+                    )}
+                  </div>
+                ) : (
+                  <span className="muted small">{request.status === 'accepted' ? 'Not scheduled yet' : 'Not started'}</span>
+                )}
+                {session?.heldAt ? (
+                  <span className="muted small">
+                    Held {new Date(session.heldAt).toLocaleDateString()} · Attendance: {session.attendance || 'not recorded'}
+                  </span>
+                ) : null}
+                {session?.feedback ? <span className="muted small">Mentor pod feedback: {session.feedback}</span> : null}
+                {(session?.scheduleHistory || []).map((previous, index) => (
+                  <span className="muted small" key={`${previous.changedAt}-${index}`}>
+                    Previously scheduled for {formatSessionDateTime(previous)}.
+                  </span>
+                ))}
+              </li>
+            );
+          })}
         </ol>
+        {recordedSessions ? <p className="muted small">{recordedSessions} session{recordedSessions === 1 ? '' : 's'} recorded.</p> : null}
       </section>
-    </main>
+      {request.status === 'accepted' ? (
+        <>
+          <button type="button" className="btn btn--outline btn--sm" style={{ alignSelf: 'flex-start' }} onClick={() => setConversationOpen((value) => !value)}>
+            {conversationOpen ? 'Close private messages' : 'Message your mentor'}
+          </button>
+          {conversationOpen ? (
+            <ConversationPanel
+              requestId={request.id}
+              userId={userId}
+              personName={request.mentor?.name || 'your mentor'}
+              onClose={() => setConversationOpen(false)}
+            />
+          ) : null}
+        </>
+      ) : null}
+    </article>
   );
 }
