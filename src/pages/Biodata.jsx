@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import Brand from '../components/Brand.jsx';
 import Icon from '../components/Icon.jsx';
 import { CheckField, ChipField, SelectField, TextField } from '../components/Field.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { DEPARTMENTS, FRAMEWORKS, PROFILE_INDUSTRIES, TRACKS, TRACK_FRAMEWORK, frameworkOfTrack, PATH_GUIDE } from '../data/taxonomy.js';
 import { initials, pct } from '../lib/format.js';
-import { registerProfile } from '../services/profileService.js';
+import { registerProfile, updateMentorProfile } from '../services/profileService.js';
 import usePageTitle from '../lib/usePageTitle.js';
 import './biodata.css';
 
@@ -222,6 +223,16 @@ const initialValues = () =>
     })
   );
 
+const mentorValuesFromProfile = (profile = {}) =>
+  Object.fromEntries(
+    FORMS.mentor.flatMap((section) =>
+      section.fields.map((field) => [
+        field.name,
+        field.type === 'file' ? null : profile[field.name] ?? emptyValue(field),
+      ])
+    )
+  );
+
 /** How a missing field is named in "Still needed: …" (keeps acronyms such as PSG and ID). */
 const missingName = (field) =>
   field.missing || (/^[A-Z]{2}/.test(field.label) ? field.label : field.label.charAt(0).toLowerCase() + field.label.slice(1));
@@ -296,24 +307,47 @@ function preview(role, v) {
 }
 
 export default function Biodata() {
-  usePageTitle('Create your profile');
-
   const { search } = useLocation();
+  const { user, status, error: authError, refreshUser, replaceUser } = useAuth();
   const asked = new URLSearchParams(search).get('role');
   const [role, setRole] = useState(FORMS[asked] ? asked : 'mentor');
   const [values, setValues] = useState(initialValues);
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [profileReady, setProfileReady] = useState(false);
 
-  const v = values[role];
-  const sections = sectionsForRole(role);
+  const editingMentor = status === 'authenticated' && user?.role === 'mentor';
+  const activeRole = editingMentor ? 'mentor' : role;
+
+  usePageTitle(editingMentor ? 'Edit mentor profile' : 'Create your profile');
+
+  useEffect(() => {
+    if (editingMentor && user?.profile) {
+      setRole('mentor');
+      setValues((current) => ({
+        ...current,
+        mentor: { ...current.mentor, ...mentorValuesFromProfile(user.profile) },
+      }));
+      setProfileReady(true);
+    }
+  }, [editingMentor, user]);
+
+  const v = values[activeRole];
+  const sections = editingMentor
+    ? FORMS.mentor.map((section) => ({
+        ...section,
+        fields: section.fields.map((field) =>
+          field.name === 'resume' ? { ...field, required: false } : field
+        ),
+      }))
+    : sectionsForRole(activeRole);
   const required = sections.flatMap((s) => s.fields.filter((f) => f.required));
   const missing = required.filter((f) => !isFilled(v[f.name]));
-  const passwordValid = v.password.length >= 8 && new TextEncoder().encode(v.password).length <= 72;
-  const passwordMatches = v.password === v.confirmPassword;
   const collegeEmailValid =
     role !== 'mentee' || /^[^\s@]+@psgtech\.ac\.in$/i.test(String(v.email ?? '').trim());
+  const passwordValid = editingMentor || (v.password.length >= 8 && new TextEncoder().encode(v.password).length <= 72);
+  const passwordMatches = editingMentor || v.password === v.confirmPassword;
   const done = required.filter(
     (field) =>
       isFilled(v[field.name]) &&
@@ -330,16 +364,16 @@ export default function Biodata() {
     !collegeEmailValid ? 'a college email ending in @psgtech.ac.in' : null,
     !mobileValidForRole ? 'a valid 10-digit mobile number' : null,
   ].filter(Boolean);
-  const pv = preview(role, v);
+  const pv = preview(activeRole, v);
 
   const pickRole = (key) => {
+    if (editingMentor) return;
     setRole(key);
     setSubmitted(false);
     setError('');
   };
   const setField = (name) => (value) => {
-    const nextValue = name === 'mobile' ? String(value).replace(/\D/g, '').slice(0, 10) : value;
-    setValues((current) => ({ ...current, [role]: { ...current[role], [name]: nextValue } }));
+    setValues((current) => ({ ...current, [activeRole]: { ...current[activeRole], [name]: value } }));
     setError('');
   };
   const submit = async (event) => {
@@ -348,13 +382,19 @@ export default function Biodata() {
 
     setSaving(true);
     setError('');
-    const { password, confirmPassword: _confirmPassword, ...profile } = v;
     try {
-      await registerProfile({ role, profile, password });
-      setValues((current) => ({
-        ...current,
-        [role]: { ...current[role], password: '', confirmPassword: '' },
-      }));
+      if (editingMentor) {
+        const { password: _password, confirmPassword: _confirmPassword, ...profile } = v;
+        const result = await updateMentorProfile(profile);
+        replaceUser(result.user);
+      } else {
+        const { password, confirmPassword: _confirmPassword, ...profile } = v;
+        await registerProfile({ role: activeRole, profile, password });
+        setValues((current) => ({
+          ...current,
+          [activeRole]: { ...current[activeRole], password: '', confirmPassword: '' },
+        }));
+      }
       setSubmitted(true);
     } catch (requestError) {
       setError(requestError.message);
@@ -363,28 +403,59 @@ export default function Biodata() {
     }
   };
 
+  if (status === 'loading') {
+    return <main className="container page-main" role="status">Checking your sign-in…</main>;
+  }
+  if (status === 'error') {
+    return (
+      <main className="container page-main">
+        <div className="card stack" role="alert">
+          <p>Unable to verify your sign-in: {authError.message}</p>
+          <button type="button" className="btn btn--outline" onClick={refreshUser}>Try again</button>
+        </div>
+      </main>
+    );
+  }
+  if (status === 'authenticated' && !editingMentor) {
+    const home = {
+      mentee: '/student',
+      coordinator: '/dashboard',
+      principal: '/principal',
+    }[user?.role] || '/';
+    return <Navigate to={home} replace />;
+  }
+  if (editingMentor && !profileReady) {
+    return <main className="container page-main" role="status">Loading your mentor profile…</main>;
+  }
+
   return (
     <div className="page-soft">
       <header className="site-header">
         <div className="container site-header__inner" style={{ justifyContent: 'space-between' }}>
           <Brand />
-          <span className="row" style={{ '--gap': '8px 14px', color: 'var(--line-2)', fontSize: 15 }}>
-            Already registered?
-            <Link to="/login" className="btn btn--outline-light btn--sm" style={{ borderWidth: 1 }}>
-              Sign in
+          {editingMentor ? (
+            <Link to="/mentor" className="btn btn--outline-light btn--sm" style={{ borderWidth: 1 }}>
+              Back to mentor dashboard
             </Link>
-          </span>
+          ) : (
+            <span className="row" style={{ '--gap': '8px 14px', color: 'var(--line-2)', fontSize: 15 }}>
+              Already registered?
+              <Link to="/login" className="btn btn--outline-light btn--sm" style={{ borderWidth: 1 }}>
+                Sign in
+              </Link>
+            </span>
+          )}
         </div>
       </header>
       <div className="subnav">
         <div className="container subnav__inner" style={{ minHeight: 48 }}>
           <nav aria-label="Breadcrumb" className="row small" style={{ '--gap': '6px' }}>
-            <Link to="/login" style={{ fontWeight: 700, textDecoration: 'none' }}>
-              Sign in
+            <Link to={editingMentor ? '/mentor' : '/login'} style={{ fontWeight: 700, textDecoration: 'none' }}>
+              {editingMentor ? 'Mentor dashboard' : 'Sign in'}
             </Link>
             <span aria-hidden="true">›</span>
             <span aria-current="page" style={{ fontWeight: 700 }}>
-              Bio-data
+              {editingMentor ? 'My profile' : 'Bio-data'}
             </span>
           </nav>
         </div>
@@ -393,7 +464,7 @@ export default function Biodata() {
       <main className="container page-main">
         <div className="page-title">
           <p className="eyebrow">Bio-data</p>
-          <h1 className="h2">Create your profile</h1>
+          <h1 className="h2">{editingMentor ? 'Edit your mentor profile' : 'Create your profile'}</h1>
           <p className="sub" style={{ fontSize: 18 }}>
             Tell us about yourself so the program team can form the right pods. Fields marked{' '}
             <span className="field__req" style={{ fontWeight: 700 }}>
@@ -403,36 +474,38 @@ export default function Biodata() {
           </p>
         </div>
 
-        <div className="grid-auto" style={{ '--min': '250px', '--gap': '12px' }} role="group" aria-label="I am filling this in as">
-          {ROLES.map((r) => (
-            <button key={r.key} type="button" className={'role-card' + (role === r.key ? ' is-on' : '')} aria-pressed={role === r.key} onClick={() => pickRole(r.key)}>
-              <span className={'icon-circle ' + r.tone} style={{ width: 46, height: 46 }}>
-                <Icon name={r.icon} size={22} />
-              </span>
-              <span className="stack" style={{ '--gap': '0' }}>
-                <span className="role-card__title">{r.title}</span>
-                <span className="slate small">{r.sub}</span>
-              </span>
-            </button>
-          ))}
-        </div>
+        {!editingMentor ? (
+          <div className="grid-auto" style={{ '--min': '250px', '--gap': '12px' }} role="group" aria-label="I am filling this in as">
+            {ROLES.map((r) => (
+              <button key={r.key} type="button" className={'role-card' + (activeRole === r.key ? ' is-on' : '')} aria-pressed={activeRole === r.key} onClick={() => pickRole(r.key)}>
+                <span className={'icon-circle ' + r.tone} style={{ width: 46, height: 46 }}>
+                  <Icon name={r.icon} size={22} />
+                </span>
+                <span className="stack" style={{ '--gap': '0' }}>
+                  <span className="role-card__title">{r.title}</span>
+                  <span className="slate small">{r.sub}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         <form className="split" onSubmit={submit} noValidate>
           <div className="split__main stack" style={{ '--gap': '20px' }}>
             {sections.map((section, i) => (
-              <section key={section.title} className="card stack" style={{ '--gap': '18px' }} aria-labelledby={`${role}-s${i}`}>
+              <section key={section.title} className="card stack" style={{ '--gap': '18px' }} aria-labelledby={`${activeRole}-s${i}`}>
                 <div className="numbered-title">
                   <span className="numbered-title__n" aria-hidden="true">
                     {i + 1}
                   </span>
-                  <h2 id={`${role}-s${i}`} className="title">
+                  <h2 id={`${activeRole}-s${i}`} className="title">
                     {section.title}
                   </h2>
                 </div>
                 <div className="bio-grid">
                   {section.fields.map((field) => (
                     <div key={field.name} className={field.wide ? 'bio-grid__wide' : undefined}>
-                      <FormField field={field} values={v} onChange={setField(field.name)} idPrefix={role} />
+                      <FormField field={field} values={v} onChange={setField(field.name)} idPrefix={activeRole} currentResume={editingMentor ? user.resume : null} />
                     </div>
                   ))}
                 </div>
@@ -494,11 +567,15 @@ export default function Biodata() {
                   <Icon name="check" size={24} strokeWidth={2.6} />
                 </span>
                 <h2 className="h3" style={{ fontSize: 24 }}>
-                  {DONE[role].title}
+                  {editingMentor ? 'Profile saved' : DONE[activeRole].title}
                 </h2>
-                <p className="slate">{DONE[role].body}</p>
-                <Link to={DONE[role].to} className="btn btn--gold btn--block">
-                  {DONE[role].cta}
+                <p className="slate">
+                  {editingMentor
+                    ? 'Your profile changes have been saved. Your mentor approval status has not changed.'
+                    : DONE[activeRole].body}
+                </p>
+                <Link to={editingMentor ? '/mentor' : DONE[activeRole].to} className="btn btn--gold btn--block">
+                  {editingMentor ? 'Back to mentor dashboard' : DONE[activeRole].cta}
                 </Link>
                 <button type="button" className="btn btn--outline btn--sm" onClick={() => setSubmitted(false)}>
                   Edit profile
@@ -523,7 +600,7 @@ export default function Biodata() {
   );
 }
 
-function FormField({ field, values, onChange, idPrefix }) {
+function FormField({ field, values, onChange, idPrefix, currentResume }) {
   const id = `${idPrefix}-${field.name}`;
   const value = values[field.name];
   const common = { label: field.label, required: field.required, optional: field.optional };
@@ -532,7 +609,7 @@ function FormField({ field, values, onChange, idPrefix }) {
       return (
         <div className="field">
           <label className="field__label" htmlFor={id}>
-            {field.label}<span className="field__req" aria-hidden="true"> *</span>
+            {field.label}{field.required ? <span className="field__req" aria-hidden="true"> *</span> : null}
           </label>
           <input
             id={id}
@@ -540,9 +617,14 @@ function FormField({ field, values, onChange, idPrefix }) {
             className="control"
             type="file"
             accept={field.accept}
-            aria-required="true"
+            aria-required={field.required}
             onChange={(event) => onChange(event.target.files?.[0] || null)}
           />
+          {currentResume ? (
+            <span className="field__hint">
+              Current resume: {currentResume.originalName}. Leave empty to keep it.
+            </span>
+          ) : null}
           {field.hint ? <span className="field__hint">{field.hint}</span> : null}
           {value?.name ? <span className="field__hint">Selected: {value.name}</span> : null}
         </div>

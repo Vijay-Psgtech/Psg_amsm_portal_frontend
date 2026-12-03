@@ -140,18 +140,23 @@ Mentors are grouped by **industry** (Manufacturing, Energy, Construction, Chemic
 
 ## Connecting real data
 
-The student dashboard loads consenting mentor profiles and open industry problems from MongoDB, and stores each student's mentor request and withdrawal status. Mentor routes return data scoped to the signed-in mentor; accepting or declining requests, recording framework progress and sessions, saving session feedback, and submitting workplace problems persist to MongoDB. Mentor-submitted problems wait for program review before appearing in the student problem pool. Student progress displays the saved framework step, session dates, and feedback. The coordinator impact dashboard remains sample data.
+The student dashboard loads consenting mentor profiles and open industry problems from MongoDB, and stores each student's complete mentor-request history. Mentees may maintain multiple mentorships, while each mentor's pod capacity still applies. Mentor routes return data scoped to the signed-in mentor; framework progress, individual ratings, private mentor notes, session schedules, links, attendance, and pod feedback persist to MongoDB. Accepted mentor–mentee pairs can exchange private messages. In-app notifications include request, message, assessment and session updates; session reminders are created when a user opens the portal within 24 hours of a scheduled meeting. Google Calendar/Meet creation and email delivery are not configured: mentors paste an externally created meeting URL, and alerts remain in-app until provider credentials are configured. Mentor-submitted problems wait for program review before appearing in the student problem pool. The coordinator impact dashboard remains sample data.
 
 Student API routes require the signed-in mentee session:
 
-- `GET /api/student/dashboard` returns public mentor profiles, open problems and the student's latest request.
+- `GET /api/student/dashboard` returns public mentor profiles, open problems, the student's complete request history, and the latest request for compatibility.
 - `POST /api/student/requests` accepts `{ "path": "STAR", "mentorId": "...", "problemId": "...", "mentorSuggestion": false, "note": "" }`. Set `problemId` to `null` and `mentorSuggestion` to `true` when asking the mentor to suggest a problem.
 - `PATCH /api/student/requests/:requestId/withdraw` withdraws a pending request.
 - `GET /api/mentor/dashboard` returns the signed-in mentor's pending requests, accepted mentees, open problems, personal problem submissions, mentor directory and session state.
 - `PATCH /api/mentor/requests/:requestId` accepts `{ "status": "accepted" }` or `{ "status": "declined" }` for a pending request owned by the signed-in mentor.
 - `PATCH /api/mentor/requests/:requestId/progress` accepts `{ "progressStep": 1 }` through `{ "progressStep": 4 }` for an accepted mentee.
-- `POST /api/mentor/sessions` records the next session for the mentor's accepted mentees.
+- `POST /api/mentor/sessions/schedule` accepts `{ "sessionNumber": 1, "scheduledAt": "...", "timezone": "Asia/Kolkata", "meetingUrl": "https://..." }` and shares the schedule/link with accepted mentees.
+- `PATCH /api/mentor/sessions/:sessionNumber/cancel` cancels an unheld scheduled session and notifies its mentees.
+- `POST /api/mentor/sessions` accepts `{ "sessionNumber": 1, "attendedRequestIds": ["..."] }` to record the held session and per-mentee attendance.
 - `PUT /api/mentor/sessions/feedback` accepts `{ "sessionNumber": 1, "feedback": "..." }` for a recorded session.
+- `PUT /api/mentor/requests/:requestId/assessment` accepts `{ "rating": 4, "notes": "..." }`. Mentees can see the rating and rating history; mentor notes are private.
+- `GET` and `POST /api/communication/requests/:requestId/messages` read/send private messages for an accepted mentor–mentee pair.
+- `GET /api/communication/notifications` returns the signed-in user's in-app notifications; `PATCH /api/communication/notifications/:notificationId/read` marks one as read.
 - `POST /api/mentor/problems` accepts `{ "title": "...", "dept": "..." }` and creates a mentor-owned problem pending program review.
 - `POST /api/industry-problems` requires a coordinator session and accepts `{ "title": "...", "dept": "...", "level": "...", "source": "..." }`.
 
@@ -159,8 +164,9 @@ Student API routes require the signed-in mentee session:
 |---|---|
 | `server/routes/authRoutes.js`, `server/controllers/authController.js` | Profile registration, password login and session lookup |
 | `server/routes/studentRoutes.js`, `server/controllers/studentController.js` | Authenticated student dashboard, request submission, and withdrawal APIs |
-| `server/routes/mentorRoutes.js`, `server/controllers/mentorController.js` | Mentor-scoped dashboard and persisted request, progress, session and problem actions |
-| `server/models/MentorRequest.js`, `server/models/IndustryProblem.js` | MongoDB requests, progress, session records and coordinator/mentor-submitted problems |
+| `server/routes/mentorRoutes.js`, `server/controllers/mentorController.js` | Mentor-scoped dashboard and persisted request, progress, assessment, schedule, attendance and problem actions |
+| `server/routes/communicationRoutes.js`, `server/controllers/communicationController.js` | Participant-only private messages and in-app notification APIs |
+| `server/models/MentorRequest.js`, `server/models/MentorMessage.js`, `server/models/Notification.js` | MongoDB mentorship history, sessions, assessments, messages and notifications |
 | `src/services/studentService.js`, `src/pages/StudentPortal.jsx` | Student dashboard reads and request actions |
 | `src/services/mentorService.js`, `src/pages/MentorPortal.jsx` | Mentor dashboard reads and persisted mentor actions |
 | `src/context/AuthContext.jsx` | Global student dashboard/request state consumed through `useAuth()` |

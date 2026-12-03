@@ -52,7 +52,11 @@ export function AuthProvider({ children }) {
     try {
       const savedRequest = await studentService.createMentorRequest(request);
       if (version === studentDashboardVersion.current) {
-        setStudentDashboard((current) => current ? { ...current, request: savedRequest } : current);
+        setStudentDashboard((current) => current ? {
+          ...current,
+          request: savedRequest,
+          requests: [savedRequest, ...(current.requests || []).filter((item) => item.id !== savedRequest.id)],
+        } : current);
       }
       return savedRequest;
     } catch (requestError) {
@@ -70,7 +74,11 @@ export function AuthProvider({ children }) {
     try {
       const updatedRequest = await studentService.withdrawMentorRequest(requestId);
       if (version === studentDashboardVersion.current) {
-        setStudentDashboard((current) => current ? { ...current, request: updatedRequest } : current);
+        setStudentDashboard((current) => current ? {
+          ...current,
+          request: current.request?.id === updatedRequest.id ? updatedRequest : current.request,
+          requests: (current.requests || []).map((item) => item.id === updatedRequest.id ? updatedRequest : item),
+        } : current);
       }
       return updatedRequest;
     } catch (requestError) {
@@ -111,6 +119,13 @@ export function AuthProvider({ children }) {
       return null;
     }
   }, [clearStudentDashboard]);
+
+  const replaceUser = useCallback((nextUser) => {
+    requestVersion.current += 1;
+    setUser(nextUser);
+    setStatus('authenticated');
+    setError(null);
+  }, []);
 
   const login = useCallback(async (credentials) => {
     const version = ++requestVersion.current;
@@ -169,6 +184,7 @@ export function AuthProvider({ children }) {
       login,
       logout,
       refreshUser,
+      replaceUser,
       studentDashboard,
       studentDashboardStatus,
       studentDashboardError,
@@ -186,6 +202,7 @@ export function AuthProvider({ children }) {
       login,
       logout,
       refreshUser,
+      replaceUser,
       studentDashboard,
       studentDashboardStatus,
       studentDashboardError,

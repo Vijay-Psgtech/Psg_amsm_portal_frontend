@@ -19,3 +19,16 @@ export function registerProfile({ role, profile, password }) {
     body: JSON.stringify({ role, profile, password }),
   });
 }
+
+export function updateMentorProfile(profile) {
+  const formData = new FormData();
+  const { resume, ...profileDetails } = profile;
+  formData.append('profile', JSON.stringify(profileDetails));
+  if (typeof File !== 'undefined' && resume instanceof File) {
+    formData.append('resume', resume);
+  }
+  return apiRequest('/auth/profile', {
+    method: 'PUT',
+    body: formData,
+  });
+}
