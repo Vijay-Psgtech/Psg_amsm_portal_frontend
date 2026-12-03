@@ -227,4 +227,8 @@ function Detail({ label, value }) {
       <dd>{display(value)}</dd>
     </div>
   );
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> origin/vijay

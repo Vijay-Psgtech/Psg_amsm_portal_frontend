@@ -52,8 +52,14 @@ export default function Login({ fixedRole }) {
   const { login } = useAuth();
   const { search } = useLocation();
   const requestedRole = new URLSearchParams(search).get('role');
+<<<<<<< HEAD
   const initialRole = fixedRole || (requestedRole === 'mentor' || requestedRole === 'coordinator' ? requestedRole : 'student');
   const [role, setRole] = useState(initialRole);
+=======
+  const initialRole = fixedRole || (Object.hasOwn(ROLES, requestedRole) ? requestedRole : 'student');
+  const [selectedRole, setSelectedRole] = useState(initialRole);
+  const role = fixedRole || selectedRole;
+>>>>>>> origin/vijay
   const [showPassword, setShowPassword] = useState(false);
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -61,9 +67,14 @@ export default function Login({ fixedRole }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const r = ROLES[role];
+<<<<<<< HEAD
 
   const pickRole = (next) => {
     setRole(next);
+=======
+  const pickRole = (next) => {
+    setSelectedRole(next);
+>>>>>>> origin/vijay
     setIdentifier('');
     setPassword('');
     setError('');
@@ -238,4 +249,8 @@ export default function Login({ fixedRole }) {
       </main>
     </div>
   );
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> origin/vijay

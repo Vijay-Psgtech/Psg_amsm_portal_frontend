@@ -196,4 +196,8 @@ function Stat({ label, value }) {
       <span className="kpi__sub">From current database records</span>
     </div>
   );
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> origin/vijay
