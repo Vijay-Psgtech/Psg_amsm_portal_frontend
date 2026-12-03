@@ -18,9 +18,11 @@ const ROLES = [
 
 const DUTIES = {
   'Faculty coordinator':
-    'Selects the pilot batch, pairs mentors with student batches, adds and tags industry problems from every department, matches any pod that has no mentor, and follows attendance and completion across all pods.',
+    'Coordinates mentor-mentee matching, reviews department-specific industry problems and follows sessions, assessment progress and attendance in the selected department.',
   'Department tutor':
-    'Joins pod sessions with the students, may stay for part of a session and interact, encourages participation, ensures attendance and follows up after sessions.',
+    'Joins pod sessions with students in the selected department, encourages participation, checks attendance and follows up after sessions.',
+  'Head of Department (HOD)':
+    'Oversees mentorship requests, student progress, assessments and attendance for the selected department.',
 };
 
 const FORMATS = ['Online', 'In person (on campus)', 'Either'];
@@ -183,7 +185,6 @@ const FORMS = {
       fields: [
         { name: 'programRole', label: 'Role', type: 'chips', required: true, wide: true, options: Object.keys(DUTIES) },
         { name: 'duties', label: 'What this role does', type: 'info', wide: true, text: (v) => DUTIES[v.programRole] || 'Choose a role to see what it does.' },
-        { name: 'depts', label: 'Departments you cover', type: 'multichips', optional: true, wide: true, options: DEPARTMENTS },
         { name: 'batch', label: 'Batch or class you tutor', optional: true, wide: true, placeholder: 'e.g. 3rd year, Section A' },
         { name: 'consent', label: 'I confirm these details are correct', missing: 'confirmation that the details are correct', type: 'check', required: true, wide: true },
       ],
@@ -248,10 +249,10 @@ const DONE = {
   },
   mentee: { title: 'Profile saved', body: 'Your profile is ready. Sign in to request a mentor.', to: '/login?role=student', cta: 'Sign in' },
   coordinator: {
-    title: 'Profile saved',
-    body: 'Your profile is ready. Sign in to continue to the program dashboard.',
+    title: 'Coordinator profile saved',
+    body: 'Your coordinator account is ready. Sign in to view sessions, attendance and progress for the department selected on your profile.',
     to: '/login?role=coordinator',
-    cta: 'Sign in',
+    cta: 'Go to sign in',
   },
 };
 
@@ -298,7 +299,6 @@ function preview(role, v) {
     line: `${v.designation || 'Designation'} · ${v.dept || 'Department'}`,
     chips: [
       ...(v.programRole ? [{ label: v.programRole, bg: 'var(--gold)', ink: 'var(--navy)' }] : []),
-      ...v.depts.map((d) => ({ label: d, bg: 'var(--chip-soft)', ink: 'var(--navy)' })),
     ],
     meta: [v.batch && `Tutors ${v.batch}`, v.email],
     text: '',

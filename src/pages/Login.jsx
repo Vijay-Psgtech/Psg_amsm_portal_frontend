@@ -42,7 +42,7 @@ const ROLES = {
 const WHO = [
   { icon: 'cap', tone: 'tone-blue', who: 'Students', what: 'request a mentor and track their progress' },
   { icon: 'user', tone: 'tone-gold', who: 'Alumni mentors', what: 'manage their pod, requests and sessions' },
-  { icon: 'presentation', tone: 'tone-white', who: 'Program coordinators', what: 'match pods and follow attendance' },
+  { icon: 'presentation', tone: 'tone-white', who: 'Program coordinators', what: 'view department sessions, attendance and assessment progress' },
 ];
 
 export default function Login({ fixedRole }) {
