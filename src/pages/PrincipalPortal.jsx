@@ -76,7 +76,7 @@ export default function PrincipalPortal() {
   };
 
   const name = profile?.name || user?.name || 'Principal';
-  const stats = dashboard?.stats || { pending: 0, approved: 0, rejected: 0 };
+  const stats = dashboard?.stats || { registered: 0, pending: 0, approved: 0, rejected: 0 };
 
   return (
     <div className="page-soft">
@@ -105,10 +105,12 @@ export default function PrincipalPortal() {
         {dashboard ? (
           <>
             <section className="principal-stats" aria-label="Mentor review totals">
+              <Stat label="Mentors registered" value={stats.registered} />
               <Stat label="Pending review" value={stats.pending} />
               <Stat label="Approved" value={stats.approved} />
               <Stat label="Rejected" value={stats.rejected} />
             </section>
+            <p className="muted small">The registration total includes every mentor profile, including those awaiting review.</p>
 
             <nav className="principal-filters" aria-label="Filter mentor profiles">
               {FILTERS.map((item) => (
@@ -203,6 +205,7 @@ export default function PrincipalPortal() {
               })}
               {mentors.length === 0 ? <p className="empty">No mentor profiles match this filter.</p> : null}
             </section>
+
           </>
         ) : null}
       </main>

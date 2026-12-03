@@ -11,3 +11,19 @@ export async function createIndustryProblem(problem) {
   });
   return result.problem;
 }
+
+export async function updateIndustryProblem(problemId, problem) {
+  const result = await apiRequest(`/industry-problems/${encodeURIComponent(problemId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(problem),
+  });
+  return result.problem;
+}
+
+export async function setIndustryProblemStatus(problemId, status) {
+  const result = await apiRequest(`/industry-problems/${encodeURIComponent(problemId)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+  return result.problem;
+}
