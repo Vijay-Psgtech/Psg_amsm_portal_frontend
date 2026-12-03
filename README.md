@@ -1,6 +1,6 @@
 # Mentor – Mentee Program at PSG Tech
 
-The React/Vite portal and Node/Express API for the program. Profile registration, sign-in, student mentor requests, and mentor portal activity use MongoDB. The coordinator impact dashboard still contains sample data.
+The React/Vite portal and Node/Express API for the program. Profile registration, sign-in, student mentor requests, mentor portal activity, and the department-scoped coordinator dashboard use MongoDB.
 
 The frontend follows the faculty deck's Vision, Mission, five pillars, frameworks (STAR, IDEA, GRAD), 1:5 mentor pods, and sample portal design. Public program information, student portal, and mentor portal pages share responsive navigation; on small screens the main navigation moves to a bottom bar.
 
@@ -32,7 +32,7 @@ npm run dev
 
 The API listens on port `5000` by default. Set `VITE_API_URL` in the client's environment if the API is hosted elsewhere; the default is `http://localhost:5000/api`. Set `CLIENT_ORIGIN` on the server when the frontend origin is different from `http://localhost:5173`.
 
-Profiles are stored with their role-specific details; passwords are bcrypt-hashed and never returned. Login uses email for mentors and coordinators, and roll number or email for mentees. Mentors may also sign in with the mobile number in their profile. Successful sign-in uses an HTTP-only session cookie and protected portal routes check both the session and role.
+Profiles are stored with their role-specific details; passwords are bcrypt-hashed and never returned. Login uses email for mentors and coordinators, and roll number or email for mentees. Mentors may also sign in with the mobile number in their profile. Successful sign-in uses an HTTP-only session cookie and protected portal routes check both the session and role. Coordinators can sign in as soon as they register; their selected department scopes dashboard and problem-management APIs without a principal approval step.
 
 The app's `AuthProvider` loads and owns the current user/profile and exposes login, logout, and refresh actions through `useAuth()`. It also shares the student dashboard, its loading/error state, and mentor-request actions through the same React Context. Components use context and services rather than making authentication requests directly; request handling lives in `src/services/`.
 
@@ -44,7 +44,7 @@ The app's `AuthProvider` loads and owns the current user/profile and exposes log
 | `/pillars` | Five pillars | The five program pillars and their intended outcomes |
 | `/frameworks` | Framework | STAR, IDEA and GRAD on the shared four-step rhythm (Understand, Define, Act, Review), with a step-by-step mentor guide for each path |
 | `/journey` | Mentorship journey | Four session plans, phases, and outcomes |
-| `/dashboard` | Impact dashboard | Coordinator-protected view of students reached by framework, mentor industry and stage; road to scale; every mentor pod and each student's step (sample data) |
+| `/dashboard` | Program coordinator dashboard | Selected department's mentee profiles, requests, progress, sessions, attendance, assessments, and problem workflow |
 | `/login` | Sign in | Password sign-in for students, alumni mentors and program coordinators |
 | `/profile?role=mentor` | Bio-data | Register mentor, mentee (`role=mentee`) and program coordinator (`role=coordinator`) profiles |
 | `/student` | Student overview | The signed-in student's profile and persisted mentor-request status |
@@ -129,7 +129,7 @@ Mentors are grouped by **industry** (Manufacturing, Energy, Construction, Chemic
 
 ## Connecting real data
 
-The student dashboard loads consenting mentor profiles and open industry problems from MongoDB, and stores each student's complete mentor-request history. Mentees may maintain multiple mentorships, while each mentor's pod capacity still applies. Mentor routes return data scoped to the signed-in mentor; framework progress, individual ratings, private mentor notes, session schedules, links, attendance, and pod feedback persist to MongoDB. Accepted mentor–mentee pairs can exchange private messages. In-app notifications include request, message, assessment and session updates; session reminders are created when a user opens the portal within 24 hours of a scheduled meeting. Google Calendar/Meet creation and email delivery are not configured: mentors paste an externally created meeting URL, and alerts remain in-app until provider credentials are configured. Mentor-submitted problems wait for program review before appearing in the student problem pool. The coordinator impact dashboard remains sample data.
+The student dashboard loads consenting mentor profiles and open industry problems from MongoDB, and stores each student's complete mentor-request history. Mentees may maintain multiple mentorships, while each mentor's pod capacity still applies. Mentor routes return data scoped to the signed-in mentor; framework progress, individual ratings, private mentor notes, session schedules, links, attendance, and pod feedback persist to MongoDB. Accepted mentor–mentee pairs can exchange private messages. In-app notifications include request, message, assessment and session updates; session reminders are created when a user opens the portal within 24 hours of a scheduled meeting. Google Calendar/Meet creation and email delivery are not configured: mentors paste an externally created meeting URL, and alerts remain in-app until provider credentials are configured. Coordinator dashboards are scoped to the department selected in the coordinator profile and show that department's mentees, sessions, attendance and assessment ratings. Coordinator problem submissions begin as pending review; coordinators can edit, publish, close, reopen and archive their department's problems. Only open problems appear in student problem selection.
 
 Student API routes require the signed-in mentee session:
 
@@ -146,20 +146,25 @@ Student API routes require the signed-in mentee session:
 - `PUT /api/mentor/requests/:requestId/assessment` accepts `{ "rating": 4, "notes": "..." }`. Mentees can see the rating and rating history; mentor notes are private.
 - `GET` and `POST /api/communication/requests/:requestId/messages` read/send private messages for an accepted mentor–mentee pair.
 - `GET /api/communication/notifications` returns the signed-in user's in-app notifications; `PATCH /api/communication/notifications/:notificationId/read` marks one as read.
-- `POST /api/mentor/problems` accepts `{ "title": "...", "dept": "..." }` and creates a mentor-owned problem pending program review.
-- `POST /api/industry-problems` requires a coordinator session and accepts `{ "title": "...", "dept": "...", "level": "...", "source": "..." }`.
+- `POST /api/mentor/problems` accepts `{ "title": "...", "dept": "..." }` and creates a mentor-owned problem in the open pool.
+- `GET /api/coordinator/dashboard` requires a signed-in coordinator and returns mentees, requests, progress, sessions, and problems only for the coordinator's selected department.
+- `POST /api/industry-problems` creates a pending-review problem for the coordinator's selected department.
+- `PATCH /api/industry-problems/:problemId` edits a non-archived problem in the coordinator's department.
+- `PATCH /api/industry-problems/:problemId/status` accepts `{ "status": "open" | "closed" | "archived" }`; pending submissions can be published after coordinator review.
 
 | File | Responsibility |
 |---|---|
 | `server/routes/authRoutes.js`, `server/controllers/authController.js` | Profile registration, password login and session lookup |
 | `server/routes/studentRoutes.js`, `server/controllers/studentController.js` | Authenticated student dashboard, request submission, and withdrawal APIs |
 | `server/routes/mentorRoutes.js`, `server/controllers/mentorController.js` | Mentor-scoped dashboard and persisted request, progress, assessment, schedule, attendance and problem actions |
+| `server/routes/coordinatorRoutes.js`, `server/controllers/coordinatorController.js` | Department-scoped coordinator dashboard and mentee progress |
+| `server/routes/principalRoutes.js`, `server/controllers/principalController.js` | Mentor approval review and resume access |
 | `server/routes/communicationRoutes.js`, `server/controllers/communicationController.js` | Participant-only private messages and in-app notification APIs |
 | `server/models/MentorRequest.js`, `server/models/MentorMessage.js`, `server/models/Notification.js` | MongoDB mentorship history, sessions, assessments, messages and notifications |
 | `src/services/studentService.js`, `src/pages/StudentPortal.jsx` | Student dashboard reads and request actions |
 | `src/services/mentorService.js`, `src/pages/MentorPortal.jsx` | Mentor dashboard reads and persisted mentor actions |
 | `src/context/AuthContext.jsx` | Global student dashboard/request state consumed through `useAuth()` |
-| `src/pages/Dashboard.jsx` with `src/data/pods.js` | Pod records. The calculations in `src/lib/dashboard.js` take pods in the same shape as `pods.js`, so only the data source needs to change |
+| `src/pages/Dashboard.jsx` | Department-scoped coordinator dashboard and industry problem submission |
 
 ## Settings
 

@@ -3,20 +3,39 @@ import PortalHeader from '../components/PortalHeader.jsx';
 import SiteFooter from '../components/SiteFooter.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import usePageTitle from '../lib/usePageTitle.js';
-import { createIndustryProblem, getCoordinatorDashboard } from '../services/portalService.js';
+import {
+  createIndustryProblem,
+  getCoordinatorDashboard,
+  setIndustryProblemStatus,
+  updateIndustryProblem,
+} from '../services/portalService.js';
 import './dashboard.css';
 import './portal.css';
 
-const EMPTY_PROBLEM = { title: '', dept: '', level: '', source: '' };
+const EMPTY_PROBLEM = { title: '', level: '', source: '' };
 const STATUS_LABELS = {
   pending: 'Pending',
   accepted: 'Accepted',
   declined: 'Declined',
   withdrawn: 'Withdrawn',
 };
+const PROBLEM_STATUS_LABELS = {
+  pending: 'Pending review',
+  open: 'Open',
+  closed: 'Closed',
+  archived: 'Archived',
+};
 
 function formatDate(date) {
   return date ? new Date(date).toLocaleDateString() : 'Date unavailable';
+}
+
+function formatSessionDateTime(session) {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    ...(session.timezone ? { timeZone: session.timezone } : {}),
+  }).format(new Date(session.scheduledAt));
 }
 
 export default function Dashboard() {
@@ -26,6 +45,8 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [problem, setProblem] = useState(EMPTY_PROBLEM);
+  const [editingProblem, setEditingProblem] = useState(null);
+  const [problemActionId, setProblemActionId] = useState('');
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -51,9 +72,9 @@ export default function Dashboard() {
     setError('');
     setNotice('');
     try {
-      await createIndustryProblem(problem);
+      await createIndustryProblem({ ...problem, dept: dashboard.department });
       setProblem(EMPTY_PROBLEM);
-      setNotice('Industry problem saved to the live problem pool.');
+      setNotice('Problem added as pending review. Review it and publish when ready.');
       await refresh();
     } catch (requestError) {
       setError(requestError.message || 'Unable to save this industry problem.');
@@ -62,8 +83,68 @@ export default function Dashboard() {
     }
   };
 
+  const beginProblemEdit = (item) => {
+    setEditingProblem({
+      id: item.id,
+      title: item.title,
+      level: item.level,
+      source: item.source,
+    });
+  };
+
+  const saveProblemEdit = async (event) => {
+    event.preventDefault();
+    if (!editingProblem) return;
+    setProblemActionId(editingProblem.id);
+    setError('');
+    setNotice('');
+    try {
+      await updateIndustryProblem(editingProblem.id, {
+        title: editingProblem.title,
+        level: editingProblem.level,
+        source: editingProblem.source,
+      });
+      setEditingProblem(null);
+      setNotice('Industry problem updated.');
+      await refresh();
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to update this industry problem.');
+    } finally {
+      setProblemActionId('');
+    }
+  };
+
+  const changeProblemStatus = async (item, status) => {
+    if (status === 'archived' && !window.confirm(`Archive “${item.title}”? It cannot be edited or reopened.`)) return;
+    setProblemActionId(item.id);
+    setError('');
+    setNotice('');
+    try {
+      await setIndustryProblemStatus(item.id, status);
+      setNotice(status === 'open'
+        ? 'Problem reviewed and published to the student pool.'
+        : status === 'closed'
+          ? 'Problem closed.'
+          : 'Problem archived.');
+      await refresh();
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to update this problem status.');
+    } finally {
+      setProblemActionId('');
+    }
+  };
+
   const name = profile?.name || user?.name || 'Coordinator';
   const stats = dashboard?.stats;
+  const mentorshipRows = (dashboard?.mentees || []).flatMap((mentee) =>
+    (mentee.requests || []).map((request) => ({ mentee, request }))
+  );
+  const sessionRows = mentorshipRows.flatMap(({ mentee, request }) =>
+    (request.sessions || [])
+      .filter((session) => session.scheduledAt || session.heldAt || session.cancelledAt || session.meetingUrl || session.attendance)
+      .map((session) => ({ mentee, request, session }))
+  );
+  const assessmentRows = mentorshipRows.filter(({ request }) => request.status === 'accepted');
 
   return (
     <div className="page-soft">
@@ -79,7 +160,9 @@ export default function Dashboard() {
           <div className="row row--between">
             <div>
               <h1 className="h2">Program dashboard</h1>
-              <p className="sub" style={{ fontSize: 18 }}>Live totals from registered accounts, mentor requests and the industry problem pool.</p>
+              <p className="sub" style={{ fontSize: 18 }}>
+                Department: <strong>{dashboard?.department || 'Loading department'}</strong> · Read-only access to this department’s mentees and progress.
+              </p>
             </div>
             <button type="button" className="btn btn--outline btn--sm" disabled={loading} onClick={refresh}>
               {loading ? 'Refreshing…' : 'Refresh data'}
@@ -93,18 +176,162 @@ export default function Dashboard() {
 
         {stats ? (
           <>
-            <section className="live-stat-grid" aria-label="Program totals">
-              <Stat label="Registered mentors" value={stats.mentors} />
-              <Stat label="Registered mentees" value={stats.mentees} />
+            <section className="live-stat-grid" aria-label="Department totals">
+              <Stat label="Department" value={dashboard.department} />
+              <Stat label="Department mentees" value={stats.mentees} />
               <Stat label="Pending requests" value={stats.requests.pending} />
               <Stat label="Active pairings" value={stats.requests.accepted} />
-              <Stat label="Open industry problems" value={stats.problems.open} />
+              <Stat label="Problems pending review" value={stats.problems.pending} />
+              <Stat label="Open department problems" value={stats.problems.open} />
+              <Stat label="Closed problems" value={stats.problems.closed} />
+              <Stat label="Archived problems" value={stats.problems.archived} />
+            </section>
+
+            <div className="coordinator-dashboard-grid">
+              <section className="dash-card" aria-labelledby="session-overview-title">
+                <div>
+                  <h2 id="session-overview-title" className="title">Sessions &amp; attendance</h2>
+                  <p className="muted">Scheduled and completed sessions for mentees in {dashboard.department}.</p>
+                </div>
+                {sessionRows.length ? (
+                  <div className="table-wrap">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Mentee</th>
+                          <th scope="col">Mentor</th>
+                          <th scope="col">Session</th>
+                          <th scope="col">Schedule / status</th>
+                          <th scope="col">Attendance</th>
+                          <th scope="col">Meeting</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sessionRows.map(({ mentee, request, session }) => (
+                          <tr key={`${request.id}-${session.number}`}>
+                            <th scope="row">{mentee.name}</th>
+                            <td>{request.mentor?.name || 'Mentor unavailable'}</td>
+                            <td>{session.number}</td>
+                            <td>
+                              {session.cancelledAt
+                                ? 'Cancelled'
+                                : session.heldAt
+                                  ? `Held ${formatDate(session.heldAt)}`
+                                  : session.scheduledAt
+                                    ? formatSessionDateTime(session)
+                                    : 'Not scheduled'}
+                              {session.scheduledAt && !session.cancelledAt ? ` (${session.timezone || 'local time'})` : ''}
+                            </td>
+                            <td>{session.attendance || 'Not recorded'}</td>
+                            <td>
+                              {session.meetingUrl && !session.cancelledAt
+                                ? <a className="text-link" href={session.meetingUrl} target="_blank" rel="noreferrer">Open link</a>
+                                : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : <p className="empty">No session schedules have been recorded for this department yet.</p>}
+              </section>
+
+              <section className="dash-card" aria-labelledby="assessment-overview-title">
+                <div>
+                  <h2 id="assessment-overview-title" className="title">Assessment progress</h2>
+                  <p className="muted">Mentor ratings and framework progress for active pairings. Private notes are not shown.</p>
+                </div>
+                {assessmentRows.length ? (
+                  <div className="table-wrap">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Mentee</th>
+                          <th scope="col">Mentor</th>
+                          <th scope="col">Framework step</th>
+                          <th scope="col">Rating</th>
+                          <th scope="col">Updated</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {assessmentRows.map(({ mentee, request }) => (
+                          <tr key={request.id}>
+                            <th scope="row">{mentee.name}</th>
+                            <td>{request.mentor?.name || 'Mentor unavailable'}</td>
+                            <td>{request.progressStep ? `Step ${request.progressStep} of 4` : 'Not recorded'}</td>
+                            <td>{request.assessment?.rating ? `${request.assessment.rating} / 5` : 'Not assessed'}</td>
+                            <td>{request.assessment?.updatedAt ? formatDate(request.assessment.updatedAt) : '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : <p className="empty">No active mentor pairings are available to assess yet.</p>}
+              </section>
+            </div>
+
+            <section className="dash-card" aria-labelledby="department-mentees-title">
+              <div>
+                <h2 id="department-mentees-title" className="title">Mentees in {dashboard.department}</h2>
+                <p className="muted">Student profiles, mentorship status, framework progress and session attendance. Viewing only.</p>
+              </div>
+              {(dashboard.mentees || []).map((mentee) => (
+                <article className="coordinator-mentee" key={mentee.id}>
+                  <header className="coordinator-mentee__heading">
+                    <div>
+                      <h3>{mentee.name}</h3>
+                      <span className="muted small">
+                        {[mentee.roll, mentee.year ? `Year ${mentee.year}` : ''].filter(Boolean).join(' · ') || 'Student details'}
+                      </span>
+                    </div>
+                    {mentee.email ? <a className="text-link" href={`mailto:${mentee.email}`}>{mentee.email}</a> : null}
+                  </header>
+                  {mentee.requests.length ? (
+                    mentee.requests.map((request) => (
+                      <div className="coordinator-mentee__request" key={request.id}>
+                        <div className="row row--between">
+                          <strong>{request.mentor?.name || 'Mentor'} · {request.path}</strong>
+                          <span className={`chip ${request.status === 'accepted' ? 'chip--good' : request.status === 'pending' ? 'chip--gold' : 'chip--muted'}`}>
+                            {STATUS_LABELS[request.status] || request.status}
+                          </span>
+                        </div>
+                        {request.status === 'accepted' ? (
+                          <p className="muted small">
+                            Framework progress: {request.progressStep ? `Step ${request.progressStep} of 4` : 'Not recorded'}
+                            {' · '}
+                            Assessment: {request.assessment?.rating ? `${request.assessment.rating} / 5` : 'Not assessed'}
+                          </p>
+                        ) : null}
+                        {(request.sessions || []).map((session) => (
+                          <div className="coordinator-mentee__session" key={session.number}>
+                            <span>
+                              Session {session.number}:{' '}
+                              {session.cancelledAt
+                                ? 'Cancelled'
+                                : session.heldAt
+                                  ? `Held ${formatDate(session.heldAt)}`
+                                  : session.scheduledAt
+                                    ? `Scheduled ${formatSessionDateTime(session)} (${session.timezone || 'local time'})`
+                                    : 'Not scheduled'}
+                              {session.heldAt ? ` · Attendance: ${session.attendance || 'not recorded'}` : ''}
+                            </span>
+                            {session.meetingUrl && !session.cancelledAt ? (
+                              <a className="text-link" href={session.meetingUrl} target="_blank" rel="noreferrer">Open meeting link</a>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
+                    ))
+                  ) : <p className="muted small">No mentorship requests yet.</p>}
+                </article>
+              ))}
+              {!dashboard.mentees?.length ? <p className="empty">No registered mentees in this department yet.</p> : null}
             </section>
 
             <section className="dash-card" aria-labelledby="recent-requests-title">
               <div>
                 <h2 id="recent-requests-title" className="title">Recent mentor requests</h2>
-                <p className="muted">Latest requests recorded in the system.</p>
+                <p className="muted">Latest requests from {dashboard.department} mentees.</p>
               </div>
               {(dashboard.recentRequests || []).length ? (
                 <div className="table-wrap">
@@ -133,38 +360,95 @@ export default function Dashboard() {
                     </tbody>
                   </table>
                 </div>
-              ) : <p className="empty">No mentor requests have been recorded yet.</p>}
+              ) : <p className="empty">No mentor requests have been recorded for this department yet.</p>}
             </section>
 
             <div className="coordinator-dashboard-grid">
               <section className="dash-card" aria-labelledby="problem-pool-title">
                 <div>
                   <h2 id="problem-pool-title" className="title">Industry problem pool</h2>
-                  <p className="muted">Most recently added problems and their current status.</p>
+                  <p className="muted">Review your submissions before publishing. You can edit, close or archive only problems you added.</p>
                 </div>
                 {(dashboard.problems || []).map((item) => (
                   <article className="coordinator-problem" key={item.id}>
-                    <strong>{item.title}</strong>
-                    <span className="muted small">{[item.dept, item.level, item.source].filter(Boolean).join(' · ')}</span>
-                    <span className="chip chip--navy">{item.status}</span>
+                    {editingProblem?.id === item.id ? (
+                      <form className="coordinator-problem-form" onSubmit={saveProblemEdit}>
+                        <label className="field">
+                          <span className="field__label">Problem title</span>
+                          <input className="control" required maxLength={180} value={editingProblem.title} onChange={(event) => setEditingProblem((current) => ({ ...current, title: event.target.value }))} />
+                        </label>
+                        <label className="field">
+                          <span className="field__label">Level</span>
+                          <input className="control" required maxLength={40} value={editingProblem.level} onChange={(event) => setEditingProblem((current) => ({ ...current, level: event.target.value }))} />
+                        </label>
+                        <label className="field">
+                          <span className="field__label">Source</span>
+                          <input className="control" required maxLength={80} value={editingProblem.source} onChange={(event) => setEditingProblem((current) => ({ ...current, source: event.target.value }))} />
+                        </label>
+                        <div className="row">
+                          <button type="submit" className="btn btn--gold btn--sm" disabled={Boolean(problemActionId)}>
+                            {problemActionId === item.id ? 'Saving…' : 'Save changes'}
+                          </button>
+                          <button type="button" className="btn btn--outline btn--sm" disabled={Boolean(problemActionId)} onClick={() => setEditingProblem(null)}>
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <>
+                        <div className="coordinator-problem__details">
+                          <strong>{item.title}</strong>
+                          <span className="muted small">{[item.dept, item.level, item.source].filter(Boolean).join(' · ')}</span>
+                          {item.reviewedAt ? <span className="muted small">Reviewed {formatDate(item.reviewedAt)}</span> : null}
+                          <span className={`chip ${item.status === 'open' ? 'chip--good' : item.status === 'pending' ? 'chip--gold' : 'chip--muted'}`}>
+                            {PROBLEM_STATUS_LABELS[item.status] || item.status}
+                          </span>
+                        </div>
+                        {item.manageable && item.status !== 'archived' ? (
+                          <div className="coordinator-problem__actions">
+                            <button type="button" className="btn btn--outline btn--sm" disabled={Boolean(problemActionId || editingProblem)} onClick={() => beginProblemEdit(item)}>
+                              Edit
+                            </button>
+                            {item.status === 'pending' ? (
+                              <button type="button" className="btn btn--gold btn--sm" disabled={Boolean(problemActionId || editingProblem)} onClick={() => changeProblemStatus(item, 'open')}>
+                                {problemActionId === item.id ? 'Publishing…' : 'Review & publish'}
+                              </button>
+                            ) : null}
+                            {item.status === 'open' ? (
+                              <button type="button" className="btn btn--outline btn--sm" disabled={Boolean(problemActionId || editingProblem)} onClick={() => changeProblemStatus(item, 'closed')}>
+                                {problemActionId === item.id ? 'Closing…' : 'Close'}
+                              </button>
+                            ) : null}
+                            {item.status === 'closed' ? (
+                              <button type="button" className="btn btn--gold btn--sm" disabled={Boolean(problemActionId || editingProblem)} onClick={() => changeProblemStatus(item, 'open')}>
+                                {problemActionId === item.id ? 'Reopening…' : 'Reopen'}
+                              </button>
+                            ) : null}
+                            <button type="button" className="btn btn--outline btn--sm" disabled={Boolean(problemActionId || editingProblem)} onClick={() => changeProblemStatus(item, 'archived')}>
+                              {problemActionId === item.id ? 'Archiving…' : 'Archive'}
+                            </button>
+                          </div>
+                        ) : null}
+                      </>
+                    )}
                   </article>
                 ))}
-                {!dashboard.problems?.length ? <p className="empty">No industry problems have been added yet.</p> : null}
+                {!dashboard.problems?.length ? <p className="empty">No industry problems have been added for this department yet.</p> : null}
               </section>
 
               <section className="dash-card" aria-labelledby="add-problem-title">
                 <div>
                   <h2 id="add-problem-title" className="title">Add an industry problem</h2>
-                  <p className="muted">New problems are immediately available in the live mentee and mentor portals.</p>
+                  <p className="muted">New problems stay out of the student pool until you review and publish them.</p>
                 </div>
                 <form className="coordinator-problem-form" onSubmit={submitProblem}>
                   <label className="field">
-                    <span className="field__label">Problem title</span>
-                    <input className="control" required maxLength={180} value={problem.title} onChange={(event) => setProblem((current) => ({ ...current, title: event.target.value }))} />
+                    <span className="field__label">Your department</span>
+                    <input className="control" value={dashboard.department} readOnly />
                   </label>
                   <label className="field">
-                    <span className="field__label">Department</span>
-                    <input className="control" required maxLength={80} value={problem.dept} onChange={(event) => setProblem((current) => ({ ...current, dept: event.target.value }))} />
+                    <span className="field__label">Problem title</span>
+                    <input className="control" required maxLength={180} value={problem.title} onChange={(event) => setProblem((current) => ({ ...current, title: event.target.value }))} />
                   </label>
                   <label className="field">
                     <span className="field__label">Level</span>
