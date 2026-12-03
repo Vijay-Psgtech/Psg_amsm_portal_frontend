@@ -23,6 +23,11 @@ const DUTIES = {
 };
 
 const FORMATS = ['Online', 'In person (on campus)', 'Either'];
+const PSG_BATCHES = Array.from({ length: 9 }, (_, index) => {
+  const start = 1994 + index;
+  return start === 2002 ? '2002-2004' : `${start}-${start + 4}`;
+});
+const mobileValid = (value) => String(value ?? '').trim() === '' || /^\d{10}$/.test(String(value ?? '').trim());
 const ACCOUNT_SECTION = {
   title: 'Account security',
   fields: [
@@ -58,10 +63,10 @@ const FORMS = {
       title: 'About you',
       fields: [
         { name: 'name', label: 'Full name', required: true },
-        { name: 'batch', label: 'PSG Tech batch', required: true, placeholder: 'e.g. 1994–98' },
+        { name: 'batch', label: 'PSG Tech batch', type: 'select', required: true, options: PSG_BATCHES, placeholder: 'Select your batch' },
         { name: 'degree', label: 'Degree at PSG Tech', optional: true, placeholder: 'e.g. BE' },
         { name: 'email', label: 'Email', type: 'email', required: true },
-        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true },
+        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true, pattern: '[0-9]*', inputMode: 'numeric', maxLength: 10, hint: 'Enter a 10-digit mobile number.' },
         { name: 'city', label: 'City and country', required: true, placeholder: 'e.g. Chennai, India' },
         { name: 'linkedin', label: 'LinkedIn profile', type: 'url', optional: true, placeholder: 'Profile link' },
       ],
@@ -131,7 +136,7 @@ const FORMS = {
         { name: 'dept', label: 'Department', type: 'select', required: true, options: DEPARTMENTS, placeholder: 'Select your department' },
         { name: 'year', label: 'Year', type: 'select', required: true, options: ['3rd year (pre-final)', 'Final year'], placeholder: 'Select' },
         { name: 'email', label: 'College email', type: 'email', required: true },
-        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true },
+        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true, pattern: '[0-9]*', inputMode: 'numeric', maxLength: 10, hint: 'Enter a 10-digit mobile number.' },
         { name: 'tutor', label: 'Department tutor', optional: true, placeholder: 'Your tutor’s name' },
       ],
     },
@@ -177,7 +182,7 @@ const FORMS = {
         { name: 'designation', label: 'Designation', type: 'select', required: true, options: ['Professor', 'Associate Professor', 'Assistant Professor', 'Other'], placeholder: 'Select' },
         { name: 'dept', label: 'Department', type: 'select', required: true, options: DEPARTMENTS, placeholder: 'Select your department' },
         { name: 'email', label: 'Staff email', type: 'email', required: true },
-        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true },
+        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true, pattern: '[0-9]*', inputMode: 'numeric', maxLength: 10, hint: 'Enter a 10-digit mobile number.' },
       ],
     },
     {
@@ -302,11 +307,13 @@ export default function Biodata() {
       (field.name !== 'password' || passwordValid) &&
       (field.name !== 'confirmPassword' || passwordMatches)
   ).length;
-  const complete = done === required.length;
+  const mobileValidForRole = mobileValid(v.mobile);
+  const complete = done === required.length && mobileValidForRole;
   const missingLabels = [
     ...missing.map(missingName),
     !passwordValid && v.password ? 'a password of at least 8 characters' : null,
     !passwordMatches && v.confirmPassword ? 'matching passwords' : null,
+    !mobileValidForRole ? 'a valid 10-digit mobile number' : null,
   ].filter(Boolean);
   const pv = preview(role, v);
 
@@ -316,7 +323,8 @@ export default function Biodata() {
     setError('');
   };
   const setField = (name) => (value) => {
-    setValues((current) => ({ ...current, [role]: { ...current[role], [name]: value } }));
+    const nextValue = name === 'mobile' ? String(value).replace(/\D/g, '').slice(0, 10) : value;
+    setValues((current) => ({ ...current, [role]: { ...current[role], [name]: nextValue } }));
     setError('');
   };
   const submit = async (event) => {
@@ -565,6 +573,8 @@ function FormField({ field, values, onChange, idPrefix }) {
           minLength={field.minLength}
           maxLength={field.maxLength}
           autoComplete={field.autoComplete}
+          pattern={field.pattern}
+          inputMode={field.inputMode}
         />
       );
   }

@@ -34,6 +34,8 @@ export function TextField({
   minLength,
   maxLength,
   autoComplete,
+  pattern,
+  inputMode,
 }) {
   const hintId = hint ? `${id}-hint` : undefined;
   const props = {
@@ -46,6 +48,8 @@ export function TextField({
     minLength,
     maxLength,
     autoComplete,
+    pattern,
+    inputMode,
     'aria-required': required || undefined,
     'aria-describedby': hintId,
   };
