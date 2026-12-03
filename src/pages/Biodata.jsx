@@ -121,9 +121,9 @@ const FORMS = {
         },
         { name: 'format', label: 'Preferred format', type: 'chips', wide: true, options: FORMATS },
         { name: 'slots', label: 'Preferred time slots', type: 'multichips', wide: true, options: ['Weekday evenings', 'Weekend mornings', 'Weekend afternoons'] },
-        { name: 'timezone', label: 'Time zone', type: 'select', options: ['IST (India)', 'GST (Gulf)', 'SGT (Singapore)', 'UK time', 'US Eastern', 'US Pacific', 'Other'] },
+        { name: 'timezone', label: 'Time zone', type: 'select', defaultValue: 'IST (India)', options: ['IST (India)', 'GST (Gulf)', 'SGT (Singapore)', 'UK time', 'US Eastern', 'US Pacific', 'Other'] },
         { name: 'problem', label: 'An industry problem you could bring', type: 'textarea', optional: true, wide: true, placeholder: 'A real problem from your workplace that a pod could solve in Session 3' },
-        { name: 'consent', label: 'Show my profile to students and the program team', missing: 'consent to show your profile', type: 'check', required: true, wide: true },
+        { name: 'consent', label: 'Show my profile to students and the program team', missing: 'consent to show your profile', type: 'check', optional: true, wide: true },
       ],
     },
   ],
@@ -169,7 +169,7 @@ const FORMS = {
       fields: [
         { name: 'format', label: 'Format', type: 'chips', wide: true, options: FORMATS },
         { name: 'frequency', label: 'How often', type: 'chips', wide: true, options: ['Monthly', 'Fortnightly'] },
-        { name: 'consent', label: 'Share this profile with my mentor and my department tutor', missing: 'consent to share your profile', type: 'check', required: true, wide: true },
+        { name: 'consent', label: 'Share this profile with my mentor and my department tutor', missing: 'consent to share your profile', type: 'check', optional: true, wide: true },
       ],
     },
   ],
@@ -199,7 +199,17 @@ const FORMS = {
 };
 
 const MULTI = new Set(['multichips']);
-const emptyValue = (field) => (MULTI.has(field.type) ? [] : field.type === 'check' ? false : field.type === 'file' ? null : '');
+const emptyValue = (field) => (
+  field.defaultValue !== undefined
+    ? field.defaultValue
+    : MULTI.has(field.type)
+      ? []
+      : field.type === 'check'
+        ? false
+        : field.type === 'file'
+          ? null
+          : ''
+);
 const sectionsForRole = (role) => [...FORMS[role], ACCOUNT_SECTION];
 const initialValues = () =>
   Object.fromEntries(
