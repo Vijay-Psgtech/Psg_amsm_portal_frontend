@@ -1,0 +1,231 @@
+body {
+  background: #f4f6fa;
+}
+
+.page-soft {
+  background:
+    radial-gradient(ellipse at 92% 8%, rgba(224, 165, 38, 0.08), transparent 28rem),
+    #f4f6fa;
+}
+
+.portal-header {
+  position: relative;
+  z-index: 11;
+  background: linear-gradient(112deg, #172440 0%, #24365c 68%, #2b3d63 100%);
+  box-shadow: 0 8px 26px rgba(18, 31, 56, 0.14);
+}
+
+.portal-header__inner {
+  min-height: 76px;
+  padding-block: 12px;
+}
+
+.portal-tools {
+  gap: 10px 14px;
+}
+
+.user-chip {
+  min-height: 48px;
+  padding: 5px 13px 5px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.signout {
+  min-height: 42px;
+  padding-inline: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.signout:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.subnav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  box-shadow: 0 3px 12px rgba(27, 42, 74, 0.04);
+}
+
+.subnav__link {
+  font-size: 15px;
+}
+
+.page-main {
+  gap: 26px;
+  padding-block: 40px 72px;
+}
+
+.page-title {
+  gap: 10px;
+}
+
+.page-title .sub,
+.mentor-welcome > div > .slate {
+  max-width: 720px;
+}
+
+.panel,
+.card,
+.dash-card,
+.live-stat,
+.kpi,
+.principal-stat {
+  border-color: #e2e8f1;
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgba(27, 42, 74, 0.045);
+}
+
+.panel,
+.card,
+.dash-card {
+  padding: 26px;
+}
+
+.live-stat {
+  position: relative;
+  overflow: hidden;
+  gap: 10px;
+  padding: 22px;
+}
+
+.live-stat::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--gold);
+  content: '';
+}
+
+.live-stat .kpi__value,
+.principal-stat strong,
+.mentor-live-stats strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+}
+
+.principal-stat strong {
+  color: var(--navy);
+  font-size: 36px;
+}
+
+.mentor-live-stats > .panel {
+  border-top: 3px solid var(--gold);
+}
+
+.principal-mentor {
+  gap: 20px;
+  box-shadow: 0 10px 26px rgba(27, 42, 74, 0.055);
+}
+
+.principal-mentor__bio {
+  border: 1px solid var(--line);
+  background: #f8f9fc;
+}
+
+.mentor-live-mentee,
+.coordinator-problem {
+  border-color: #e6eaf1;
+  background: #fafbfc;
+}
+
+.control,
+.password {
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.control:focus,
+.password:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(46, 94, 140, 0.12);
+  outline: 0;
+}
+
+.btn {
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    transform 140ms ease;
+}
+
+.btn:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.auth-main {
+  background:
+    radial-gradient(ellipse at 10% 12%, rgba(224, 165, 38, 0.12), transparent 24rem),
+    #f4f6fa;
+}
+
+.auth-card {
+  border: 1px solid rgba(226, 232, 241, 0.9);
+  border-radius: 28px;
+  box-shadow: 0 28px 80px rgba(27, 42, 74, 0.16);
+}
+
+.auth-intro {
+  background: linear-gradient(145deg, #172440 0%, #24365c 100%);
+}
+
+.auth-intro__img {
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.18);
+}
+
+@media (max-width: 760px) {
+  .page-main {
+    gap: 20px;
+    padding-block: 28px 56px;
+  }
+
+  .panel,
+  .card,
+  .dash-card {
+    padding: 20px;
+  }
+}
+
+@media (max-width: 640px) {
+  .portal-header__inner {
+    min-height: 0;
+    padding-block: 10px;
+  }
+
+  .portal-tools {
+    width: auto;
+    margin-left: auto;
+  }
+
+  .user-chip {
+    max-width: min(58vw, 260px);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 13px;
+  }
+
+  .signout {
+    min-height: 40px;
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .control,
+  .password,
+  .signout {
+    transition: none;
+  }
+
+  .btn:not(:disabled):hover {
+    transform: none;
+  }
+}

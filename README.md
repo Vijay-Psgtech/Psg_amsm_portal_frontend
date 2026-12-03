@@ -30,9 +30,9 @@ Create a `.env` file in the backend directory with `MONGO_URI` and a unique `JWT
 npm run dev
 ```
 
-The API listens on port `5000` by default. Set `VITE_API_URL` in the client's environment if the API is hosted elsewhere; the default is `http://localhost:5000/api`. Set `CLIENT_ORIGIN` on the server when the frontend origin is different from `http://localhost:5173`.
+The API listens on port `5000` by default. Set `VITE_API_URL` in the client's environment if the API is hosted elsewhere; the default is `http://localhost:5000/api`. Set `CLIENT_ORIGIN` on the server to the deployed frontend origin. In development, the API also permits Vite's `http://localhost` and `http://127.0.0.1` origins on ports 5173–5199 so Vite's automatic next-port behavior works when 5173 is occupied.
 
-Profiles are stored with their role-specific details; passwords are bcrypt-hashed and never returned. Login uses email for mentors and coordinators, and roll number or email for mentees. Mentors may also sign in with the mobile number in their profile. Mentor accounts require principal approval before sign-in. Successful sign-in uses an HTTP-only session cookie and protected portal routes check both the session and role.
+Profiles are stored with their role-specific details; passwords are bcrypt-hashed and never returned. The backend keeps one canonical role list (`mentor`, `mentee`, `coordinator`, `principal`) and normalizes legacy `student` records to `mentee`. Principal accounts are provisioned privately; the other profile types use public registration. Login uses email for mentors and coordinators, and roll number or email for mentees. Mentors may also sign in with the mobile number in their profile. Mentor accounts require principal approval before sign-in. Successful sign-in uses an HTTP-only session cookie, and shared role middleware protects each portal API.
 
 The app's `AuthProvider` loads and owns the current user/profile and exposes login, logout, and refresh actions through `useAuth()`. It also shares the student dashboard, its loading/error state, and mentor-request actions through the same React Context. Components use context and services rather than making authentication requests directly; request handling lives in `src/services/`.
 
