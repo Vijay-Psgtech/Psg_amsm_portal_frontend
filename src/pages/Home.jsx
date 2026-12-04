@@ -59,7 +59,7 @@ export default function Home() {
         {isMentor ? <MentorHome user={user} /> : <Hero user={signedIn ? user : null} status={status} />}
         {!signedIn && status === 'unauthenticated' ? <ImpactStrip /> : null}
         <VisionMission />
-        <AboutCards />
+        {signedIn && <AboutCards />}
         {!signedIn && status === 'unauthenticated' ? (
           <>
             <ProgramEntry />

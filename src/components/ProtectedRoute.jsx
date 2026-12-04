@@ -33,9 +33,14 @@ export default function ProtectedRoute({ role, children }) {
     );
   }
   if (!isAuthenticated) {
-    return <Navigate to={role === 'principal' ? '/principal/login' : `/login?role=${role === 'mentee' ? 'student' : role}`} replace />;
+    const loginPath = role === 'principal'
+      ? '/principal/login'
+      : role
+        ? `/login?role=${role === 'mentee' ? 'student' : role}`
+        : '/login';
+    return <Navigate to={loginPath} replace />;
   }
-  if (user.role !== role) {
+  if (role && user.role !== role) {
     return <Navigate to={HOME_FOR_ROLE[user.role] || '/login'} replace />;
   }
 
