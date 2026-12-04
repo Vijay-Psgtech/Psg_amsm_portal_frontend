@@ -167,17 +167,17 @@ export default function Dashboard() {
   return (
     <div className="page-soft">
       <PortalHeader
-        user={{ id: user?.id, name, role: isHod ? 'Head of Department' : 'Program coordinator' }}
+        user={{ id: user?.id, name, role: isHod ? 'HOD' : 'Program coordinator' }}
         tabs={[{ label: 'Overview', to: '/dashboard' }, { label: 'My profile', to: '/profile?role=coordinator' }]}
         view="coordinator"
         showSampleLabel={false}
       />
       <main className="container page-main">
         <header className="page-title">
-          <p className="eyebrow">{isHod ? 'HEAD OF DEPARTMENT PORTAL' : 'PROGRAM COORDINATOR PORTAL'}</p>
+          <p className="eyebrow">{isHod ? 'HOD PORTAL' : 'PROGRAM COORDINATOR PORTAL'}</p>
           <div className="row row--between">
             <div>
-              <h1 className="h2">{isHod ? 'Department dashboard' : 'Program dashboard'}</h1>
+              <h1 className="h2">{isHod ? 'HOD dashboard' : 'Program dashboard'}</h1>
               <p className="sub" style={{ fontSize: 18 }}>
                 Department: <strong>{dashboard?.department || 'Loading department'}</strong> · Read-only access to this department’s mentees and progress.
               </p>

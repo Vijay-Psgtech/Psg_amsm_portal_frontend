@@ -24,10 +24,10 @@ const ROLES = {
     profile: 'mentor',
   },
   coordinator: {
-    label: 'Program coordinator',
+    label: 'Program coordinator / HOD',
     idLabel: 'Staff email',
     placeholder: 'Your college staff email',
-    hint: 'Faculty coordinators and department tutors sign in with their staff account.',
+    hint: 'Faculty coordinators, department tutors and HODs sign in with their staff account.',
     profile: 'coordinator',
   },
   principal: {
@@ -42,7 +42,7 @@ const ROLES = {
 const WHO = [
   { icon: 'cap', tone: 'tone-blue', who: 'Students', what: 'request a mentor and track their progress' },
   { icon: 'user', tone: 'tone-gold', who: 'Alumni mentors', what: 'manage their pod, requests and sessions' },
-  { icon: 'presentation', tone: 'tone-white', who: 'Program coordinators', what: 'view department sessions, attendance and assessment progress' },
+  { icon: 'presentation', tone: 'tone-white', who: 'Program coordinators and HODs', what: 'view department sessions, mentor applications and progress' },
 ];
 
 export default function Login({ fixedRole }) {

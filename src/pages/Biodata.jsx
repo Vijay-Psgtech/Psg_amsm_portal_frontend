@@ -15,7 +15,7 @@ import './biodata.css';
 const ROLES = [
   { key: 'mentor', title: 'Mentor', sub: 'PSG Tech alumni', icon: 'user', tone: 'tone-navy-gold' },
   { key: 'mentee', title: 'Mentee', sub: 'Pre-final year student', icon: 'cap', tone: 'tone-blue' },
-  { key: 'coordinator', title: 'Program coordinator', sub: 'Faculty coordinator or department tutor', icon: 'presentation', tone: 'tone-gold' },
+  { key: 'coordinator', title: 'Program coordinator / HOD', sub: 'Faculty coordinator, department tutor or Head of Department', icon: 'presentation', tone: 'tone-gold' },
 ];
 
 const DUTIES = {
@@ -589,13 +589,14 @@ export default function Biodata() {
 function CoordinatorProfile({ user }) {
   const profile = user.profile || {};
   const isHod = profile.programRole === 'Head of Department (HOD)';
-  const roleLabel = isHod ? 'Head of Department (HOD)' : 'Program coordinator';
+  const roleLabel = isHod ? 'HOD' : 'Program coordinator';
+  const displayedRole = isHod ? 'HOD' : profile.programRole || roleLabel;
   const department = profile.assignedDepartment || profile.dept;
   const details = [
     ['Name', profile.name || user.name],
     ['Staff ID', profile.staffId],
     ['Designation', profile.designation],
-    ['Role', profile.programRole || roleLabel],
+    ['Role', displayedRole],
     ['Department', department],
     ['Email', profile.email || user.email],
     ['Mobile', profile.mobile],
@@ -605,14 +606,14 @@ function CoordinatorProfile({ user }) {
   return (
     <div className="page-soft">
       <PortalHeader
-        user={{ id: user.id, name: profile.name || user.name, role: isHod ? 'Head of Department' : 'Program coordinator' }}
+        user={{ id: user.id, name: profile.name || user.name, role: isHod ? 'HOD' : 'Program coordinator' }}
         tabs={[{ label: 'Overview', to: '/dashboard' }, { label: 'My profile', to: '/profile?role=coordinator' }]}
         view="coordinator"
         showSampleLabel={false}
       />
       <main className="container page-main coordinator-profile">
         <header className="page-title">
-          <p className="eyebrow">{isHod ? 'HEAD OF DEPARTMENT' : 'PROGRAM COORDINATOR'}</p>
+          <p className="eyebrow">{isHod ? 'HOD' : 'PROGRAM COORDINATOR'}</p>
           <h1 className="h2">My profile</h1>
           <p className="sub">Your coordinator account details and assigned department.</p>
         </header>
