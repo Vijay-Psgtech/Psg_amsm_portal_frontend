@@ -354,7 +354,15 @@ export default function Biodata() {
     ? editableSectionsForRole(activeRole).map((section) => ({
         ...section,
         fields: section.fields.map((field) =>
-          field.name === 'resume' ? { ...field, required: false } : field
+          field.name === 'programRole' && activeRole === 'coordinator'
+            ? {
+                ...field,
+                type: 'info',
+                text: (values) => `${values.programRole || 'Not provided'} · This role cannot be changed after profile creation.`,
+              }
+            : field.name === 'resume'
+              ? { ...field, required: false }
+              : field
         ),
       }))
     : sectionsForRole(activeRole);
