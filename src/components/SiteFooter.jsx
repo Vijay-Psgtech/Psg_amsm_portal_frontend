@@ -1,17 +1,19 @@
 import { Link } from 'react-router-dom';
 import { PROGRAM_CONTACT_EMAIL } from '../config.js';
-
-const LINKS = [
-  { to: '/', label: 'Home' },
-  { to: '/pillars', label: 'Five pillars' },
-  { to: '/frameworks', label: 'Frameworks' },
-  { to: '/journey', label: 'Mentorship journey' },
-  { to: '/dashboard', label: 'Impact dashboard' },
-  { to: '/student', label: 'Student portal' },
-  { to: '/mentor', label: 'Mentor portal' },
-];
+import { useAuth } from '../context/AuthContext.jsx';
 
 export default function SiteFooter({ white = false }) {
+  const { status } = useAuth();
+  const signedIn = status === 'authenticated';
+  const LINKS = [
+    { to: '/', label: 'Home' },
+    { to: '/pillars', label: 'Five pillars', signedInOnly: true },
+    { to: '/frameworks', label: 'Frameworks', signedInOnly: true },
+    { to: '/journey', label: 'Mentorship journey', signedInOnly: true },
+    { to: '/dashboard', label: 'Impact dashboard' },
+    { to: '/student', label: 'Student portal' },
+    { to: '/mentor', label: 'Mentor portal' },
+  ];
   return (
     <footer className={'site-footer' + (white ? ' site-footer--white' : '')}>
       <div className="container site-footer__inner">
@@ -22,7 +24,7 @@ export default function SiteFooter({ white = false }) {
           </span>
         </div>
         <nav className="site-footer__links" aria-label="Footer">
-          {LINKS.map((link) => (
+          {LINKS.filter((link) => signedIn || !link.signedInOnly).map((link) => (
             <Link key={link.to} to={link.to}>
               {link.label}
             </Link>

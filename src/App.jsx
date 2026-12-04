@@ -22,9 +22,9 @@ export default function App() {
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/pillars" element={<Pillars />} />
-        <Route path="/frameworks" element={<Frameworks />} />
-        <Route path="/journey" element={<Journey />} />
+        <Route path="/pillars" element={<ProtectedRoute><Pillars /></ProtectedRoute>} />
+        <Route path="/frameworks" element={<ProtectedRoute><Frameworks /></ProtectedRoute>} />
+        <Route path="/journey" element={<ProtectedRoute><Journey /></ProtectedRoute>} />
         <Route path="/dashboard" element={<ProtectedRoute role="coordinator"><Dashboard /></ProtectedRoute>} />
         <Route path="/login" element={<Login />} />
         <Route path="/principal/login" element={<Login fixedRole="principal" />} />
