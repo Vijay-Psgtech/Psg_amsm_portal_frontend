@@ -10,14 +10,14 @@ import './principal.css';
 const FILTERS = [
   { key: 'pending', label: 'Pending review' },
   { key: 'approved', label: 'Approved' },
-  { key: 'rejected', label: 'Rejected' },
+  { key: 'on_hold', label: 'On Hold' },
   { key: 'all', label: 'All mentors' },
 ];
 
 const statusClass = {
   pending: 'chip--warn',
   approved: 'chip--good',
-  rejected: 'chip--muted',
+  on_hold: 'chip--muted',
 };
 
 function display(value) {
@@ -36,6 +36,7 @@ export default function PrincipalPortal() {
   const [filter, setFilter] = useState('pending');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
+  const [holdMessages, setHoldMessages] = useState({});
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -65,8 +66,13 @@ export default function PrincipalPortal() {
     setError('');
     setNotice('');
     try {
-      await reviewMentor(mentorId, decision);
-      setNotice(decision === 'approved' ? 'Mentor approved. They can now sign in.' : 'Mentor profile rejected.');
+      const result = await reviewMentor(mentorId, decision, holdMessages[mentorId] || '');
+      const status = decision === 'approved' ? 'approved' : 'on hold';
+      setNotice(result.emailSent === false
+        ? `Mentor status updated to ${status}, but the email could not be sent. Check SMTP configuration and server logs.`
+        : result.emailSent
+          ? `Mentor status updated to ${status}; notification email sent.`
+          : `Mentor is already ${status}; no email was sent.`);
       await refresh();
     } catch (requestError) {
       setError(requestError.message || 'Unable to update this mentor review.');
@@ -76,7 +82,7 @@ export default function PrincipalPortal() {
   };
 
   const name = profile?.name || user?.name || 'Principal';
-  const stats = dashboard?.stats || { registered: 0, pending: 0, approved: 0, rejected: 0 };
+  const stats = dashboard?.stats || { registered: 0, pending: 0, approved: 0, on_hold: 0 };
 
   return (
     <div className="page-soft">
@@ -108,7 +114,7 @@ export default function PrincipalPortal() {
               <Stat label="Mentors registered" value={stats.registered} />
               <Stat label="Pending review" value={stats.pending} />
               <Stat label="Approved" value={stats.approved} />
-              <Stat label="Rejected" value={stats.rejected} />
+              <Stat label="On Hold" value={stats.on_hold} />
             </section>
             <p className="muted small">The registration total includes every mentor profile, including those awaiting review.</p>
 
@@ -137,7 +143,7 @@ export default function PrincipalPortal() {
                         <p className="slate">{[item.role, item.org].filter(Boolean).join(' · ') || 'Role and organization not provided'}</p>
                       </div>
                       <span className={`chip ${statusClass[mentor.approvalStatus] || 'chip--muted'}`}>
-                        {mentor.approvalStatus}
+                        {mentor.approvalStatus === 'on_hold' ? 'On Hold' : mentor.approvalStatus}
                       </span>
                     </div>
 
@@ -163,6 +169,13 @@ export default function PrincipalPortal() {
                       <p>{display(item.bio)}</p>
                     </div>
 
+                    {mentor.approvalStatus === 'on_hold' && mentor.reviewMessage ? (
+                      <div className="principal-mentor__bio">
+                        <strong>On-hold message sent to mentor</strong>
+                        <p>{mentor.reviewMessage}</p>
+                      </div>
+                    ) : null}
+
                     <div className="row row--between principal-mentor__actions">
                       <div className="stack" style={{ '--gap': '4px' }}>
                         {mentor.resume ? (
@@ -179,24 +192,45 @@ export default function PrincipalPortal() {
                           <a className="text-link" href={item.linkedin} target="_blank" rel="noreferrer">LinkedIn profile</a>
                         ) : null}
                       </div>
-                      {mentor.approvalStatus === 'pending' ? (
-                        <div className="row">
-                          <button
-                            type="button"
-                            className="btn btn--gold btn--sm"
-                            disabled={Boolean(busy)}
-                            onClick={() => decide(mentor.id, 'approved')}
-                          >
-                            {busy === mentor.id ? 'Saving…' : 'Approve mentor'}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn--outline btn--sm"
-                            disabled={Boolean(busy)}
-                            onClick={() => decide(mentor.id, 'rejected')}
-                          >
-                            Reject
-                          </button>
+                      {mentor.approvalStatus !== 'approved' ? (
+                        <div className="stack principal-mentor__review">
+                          {mentor.approvalStatus === 'pending' ? (
+                            <label className="field">
+                              <span className="field__label">Message for putting this mentor on hold</span>
+                              <textarea
+                                className="control"
+                                rows="3"
+                                maxLength="1000"
+                                value={holdMessages[mentor.id] ?? ''}
+                                onChange={(event) => setHoldMessages((current) => ({
+                                  ...current,
+                                  [mentor.id]: event.target.value,
+                                }))}
+                                placeholder="Explain what needs attention before approval."
+                                disabled={Boolean(busy)}
+                              />
+                            </label>
+                          ) : null}
+                          <div className="row">
+                            <button
+                              type="button"
+                              className="btn btn--gold btn--sm"
+                              disabled={Boolean(busy)}
+                              onClick={() => decide(mentor.id, 'approved')}
+                            >
+                              {busy === mentor.id ? 'Saving…' : 'Approve mentor'}
+                            </button>
+                            {mentor.approvalStatus === 'pending' ? (
+                              <button
+                                type="button"
+                                className="btn btn--outline btn--sm"
+                                disabled={Boolean(busy) || !(holdMessages[mentor.id] || '').trim()}
+                                onClick={() => decide(mentor.id, 'on_hold')}
+                              >
+                                Put On Hold
+                              </button>
+                            ) : null}
+                          </div>
                         </div>
                       ) : null}
                     </div>
