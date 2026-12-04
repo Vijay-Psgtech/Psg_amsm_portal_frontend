@@ -20,7 +20,14 @@ export function registerProfile({ role, profile, password }) {
   });
 }
 
-export function updateMentorProfile(profile) {
+export function updateProfile(role, profile) {
+  if (role !== 'mentor') {
+    return apiRequest('/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify({ profile }),
+    });
+  }
+
   const formData = new FormData();
   const { resume, ...profileDetails } = profile;
   formData.append('profile', JSON.stringify(profileDetails));
@@ -31,4 +38,8 @@ export function updateMentorProfile(profile) {
     method: 'PUT',
     body: formData,
   });
+}
+
+export function updateMentorProfile(profile) {
+  return updateProfile('mentor', profile);
 }

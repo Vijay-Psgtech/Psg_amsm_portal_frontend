@@ -3,19 +3,17 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import Brand from '../components/Brand.jsx';
 import Icon from '../components/Icon.jsx';
 import { CheckField, ChipField, SelectField, TextField } from '../components/Field.jsx';
-import PortalHeader from '../components/PortalHeader.jsx';
-import SiteFooter from '../components/SiteFooter.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { DEPARTMENTS, FRAMEWORKS, PROFILE_INDUSTRIES, TRACKS, TRACK_FRAMEWORK, frameworkOfTrack, PATH_GUIDE } from '../data/taxonomy.js';
 import { initials, pct } from '../lib/format.js';
-import { registerProfile, updateMentorProfile } from '../services/profileService.js';
+import { registerProfile, updateProfile } from '../services/profileService.js';
 import usePageTitle from '../lib/usePageTitle.js';
 import './biodata.css';
 
 const ROLES = [
   { key: 'mentor', title: 'Mentor', sub: 'PSG Tech alumni', icon: 'user', tone: 'tone-navy-gold' },
   { key: 'mentee', title: 'Mentee', sub: 'Pre-final year student', icon: 'cap', tone: 'tone-blue' },
-  { key: 'coordinator', title: 'Program coordinator / HOD', sub: 'Faculty coordinator, department tutor or Head of Department', icon: 'presentation', tone: 'tone-gold' },
+  { key: 'coordinator', title: 'Program team', sub: 'Head of Department, faculty coordinator or department tutor', icon: 'presentation', tone: 'tone-gold' },
 ];
 
 const DUTIES = {
@@ -28,6 +26,11 @@ const DUTIES = {
 };
 
 const FORMATS = ['Online', 'In person (on campus)', 'Either'];
+const PSG_BATCHES = Array.from({ length: 9 }, (_, index) => {
+  const start = 1994 + index;
+  return start === 2002 ? '2002-2004' : `${start}-${start + 4}`;
+});
+const mobileValid = (value) => String(value ?? '').trim() === '' || /^\d{10}$/.test(String(value ?? '').trim());
 const ACCOUNT_SECTION = {
   title: 'Account security',
   fields: [
@@ -63,11 +66,11 @@ const FORMS = {
       title: 'About you',
       fields: [
         { name: 'name', label: 'Full name', required: true },
-        { name: 'batch', label: 'PSG Tech batch', required: true, placeholder: 'e.g. 1994–98' },
+        { name: 'batch', label: 'PSG Tech batch', type: 'select', required: true, options: PSG_BATCHES, placeholder: 'Select your batch' },
         { name: 'degree', label: 'Degree at PSG Tech', optional: true, placeholder: 'e.g. BE' },
-        { name: 'departmentStudied', label: 'Department studied at PSG Tech', type: 'select', required: true, options: DEPARTMENTS, placeholder: 'Select your department' },
+        { name: 'studyDepartment', label: 'Department studied at PSG Tech', type: 'select', required: true, options: DEPARTMENTS, placeholder: 'Select your department' },
         { name: 'email', label: 'Email', type: 'email', required: true },
-        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true },
+        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true, pattern: '[0-9]*', inputMode: 'numeric', maxLength: 10, hint: 'Enter a 10-digit mobile number.' },
         { name: 'city', label: 'City and country', required: true, placeholder: 'e.g. Chennai, India' },
         { name: 'linkedin', label: 'LinkedIn profile', type: 'url', optional: true, placeholder: 'Profile link' },
       ],
@@ -122,9 +125,9 @@ const FORMS = {
         },
         { name: 'format', label: 'Preferred format', type: 'chips', wide: true, options: FORMATS },
         { name: 'slots', label: 'Preferred time slots', type: 'multichips', wide: true, options: ['Weekday evenings', 'Weekend mornings', 'Weekend afternoons'] },
-        { name: 'timezone', label: 'Time zone', type: 'select', options: ['IST (India)', 'GST (Gulf)', 'SGT (Singapore)', 'UK time', 'US Eastern', 'US Pacific', 'Other'] },
+        { name: 'timezone', label: 'Time zone', type: 'select', defaultValue: 'IST (India)', options: ['IST (India)', 'GST (Gulf)', 'SGT (Singapore)', 'UK time', 'US Eastern', 'US Pacific', 'Other'] },
         { name: 'problem', label: 'An industry problem you could bring', type: 'textarea', optional: true, wide: true, placeholder: 'A real problem from your workplace that a pod could solve in Session 3' },
-        { name: 'consent', label: 'Show my profile to students and the program team', missing: 'consent to show your profile', type: 'check', required: true, wide: true },
+        { name: 'consent', label: 'Show my profile to students and the program team', missing: 'consent to show your profile', type: 'check', optional: true, wide: true },
       ],
     },
   ],
@@ -136,8 +139,8 @@ const FORMS = {
         { name: 'roll', label: 'Roll number', required: true },
         { name: 'dept', label: 'Department', type: 'select', required: true, options: DEPARTMENTS, placeholder: 'Select your department' },
         { name: 'year', label: 'Year', type: 'select', required: true, options: ['3rd year (pre-final)', 'Final year'], placeholder: 'Select' },
-        { name: 'email', label: 'College email', type: 'email', required: true },
-        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true },
+        { name: 'email', label: 'College email', type: 'email', required: true, hint: 'Use your @psgtech.ac.in college email address.' },
+        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true, pattern: '[0-9]*', inputMode: 'numeric', maxLength: 10, hint: 'Enter a 10-digit mobile number.' },
         { name: 'tutor', label: 'Department tutor', optional: true, placeholder: 'Your tutor’s name' },
       ],
     },
@@ -165,14 +168,6 @@ const FORMS = {
         { name: 'project', label: 'A project, internship or paper you could present', type: 'textarea', optional: true, wide: true, placeholder: 'You present this to your mentor in Session 2' },
       ],
     },
-    {
-      title: 'Session preferences',
-      fields: [
-        { name: 'format', label: 'Format', type: 'chips', wide: true, options: FORMATS },
-        { name: 'frequency', label: 'How often', type: 'chips', wide: true, options: ['Monthly', 'Fortnightly'] },
-        { name: 'consent', label: 'Share this profile with my mentor and my department tutor', missing: 'consent to share your profile', type: 'check', required: true, wide: true },
-      ],
-    },
   ],
   coordinator: [
     {
@@ -183,7 +178,7 @@ const FORMS = {
         { name: 'designation', label: 'Designation', type: 'select', required: true, options: ['Professor', 'Associate Professor', 'Assistant Professor', 'Other'], placeholder: 'Select' },
         { name: 'dept', label: 'Department', type: 'select', required: true, options: DEPARTMENTS, placeholder: 'Select your department' },
         { name: 'email', label: 'Staff email', type: 'email', required: true },
-        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true },
+        { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true, pattern: '[0-9]*', inputMode: 'numeric', maxLength: 10, hint: 'Enter a 10-digit mobile number.' },
       ],
     },
     {
@@ -199,20 +194,44 @@ const FORMS = {
 };
 
 const MULTI = new Set(['multichips']);
-const emptyValue = (field) => (MULTI.has(field.type) ? [] : field.type === 'check' ? false : field.type === 'file' ? null : '');
-const sectionsForRole = (role) => [...FORMS[role], ACCOUNT_SECTION];
+const MENTEE_CONSENT_SECTION = {
+  title: 'Profile sharing',
+  fields: [
+    { name: 'consent', label: 'Share this profile with my mentor and my department tutor', missing: 'consent to share your profile', type: 'check', optional: true, wide: true },
+  ],
+};
+const emptyValue = (field) => (
+  field.defaultValue !== undefined
+    ? field.defaultValue
+    : MULTI.has(field.type)
+      ? []
+      : field.type === 'check'
+        ? false
+        : field.type === 'file'
+          ? null
+          : ''
+);
+const sectionsForRole = (role) => [
+  ...FORMS[role],
+  ACCOUNT_SECTION,
+  ...(role === 'mentee' ? [MENTEE_CONSENT_SECTION] : []),
+];
+const editableSectionsForRole = (role) => [
+  ...FORMS[role],
+  ...(role === 'mentee' ? [MENTEE_CONSENT_SECTION] : []),
+];
 const initialValues = () =>
   Object.fromEntries(
     Object.entries(FORMS).map(([role, sections]) => {
       const values = {};
-      [...sections, ACCOUNT_SECTION].forEach((s) => s.fields.forEach((f) => (values[f.name] = emptyValue(f))));
+      sectionsForRole(role).forEach((s) => s.fields.forEach((f) => (values[f.name] = emptyValue(f))));
       return [role, values];
     })
   );
 
-const mentorValuesFromProfile = (profile = {}) =>
+const profileValuesFromProfile = (role, profile = {}) =>
   Object.fromEntries(
-    FORMS.mentor.flatMap((section) =>
+    editableSectionsForRole(role).flatMap((section) =>
       section.fields.map((field) => [
         field.name,
         field.type === 'file' ? null : profile[field.name] ?? emptyValue(field),
@@ -229,14 +248,14 @@ const isFilled = (value) => (Array.isArray(value) ? value.length > 0 : typeof va
 const DONE = {
   mentor: {
     title: 'Profile submitted for review',
-    body: 'Your profile and resume have been sent to your department HOD and the Principal for review. You can sign in to the mentor portal after approval.',
+    body: 'Your profile and resume have been sent to a principal for review. You can sign in to the mentor portal after approval.',
     to: '/login?role=mentor',
     cta: 'Sign in',
   },
   mentee: { title: 'Profile saved', body: 'Your profile is ready. Sign in to request a mentor.', to: '/login?role=student', cta: 'Sign in' },
   coordinator: {
     title: 'Coordinator profile saved',
-    body: 'Your coordinator account is ready. Sign in to view sessions, attendance and progress for the department selected on your profile.',
+    body: 'Your program-team account is ready. Sign in to view sessions, attendance and progress for the department selected on your profile.',
     to: '/login?role=coordinator',
     cta: 'Go to sign in',
   },
@@ -254,7 +273,6 @@ function preview(role, v) {
       ],
       meta: [
         v.batch && `PSG Tech batch ${v.batch}`,
-        v.departmentStudied && `Department studied: ${v.departmentStudied}`,
         v.city,
         `${v.pods === '2' ? '2 pods · 10 students' : '1 pod · 5 students'}${v.format ? ` · ${v.format}` : ''}`,
       ],
@@ -275,7 +293,6 @@ function preview(role, v) {
       meta: [
         v.tutor && `Tutor: ${v.tutor}`,
         v.help.length > 0 && `Wants guidance on: ${v.help.join(', ').toLowerCase()}`,
-        v.format && `Prefers ${v.format.toLowerCase()}${v.frequency ? `, ${v.frequency.toLowerCase()}` : ''}`,
       ],
       text: v.project,
       placeholder: 'Your project, internship or paper appears here.',
@@ -305,58 +322,83 @@ export default function Biodata() {
   const [error, setError] = useState('');
   const [profileReady, setProfileReady] = useState(false);
 
-  const editingMentor = status === 'authenticated' && user?.role === 'mentor';
-  const viewingCoordinator = status === 'authenticated' && user?.role === 'coordinator';
-  const activeRole = editingMentor ? 'mentor' : role;
+  const editingProfile = status === 'authenticated' && ['mentor', 'mentee', 'coordinator'].includes(user?.role);
+  const editingMentor = editingProfile && user.role === 'mentor';
+  const activeRole = editingProfile ? user.role : role;
+  const profileHome = {
+    mentor: '/mentor',
+    mentee: '/student',
+    coordinator: '/dashboard',
+  }[activeRole];
+  const roleLabel = {
+    mentor: 'mentor',
+    mentee: 'mentee',
+    coordinator: 'coordinator',
+  }[activeRole];
 
-  usePageTitle(editingMentor ? 'Edit mentor profile' : viewingCoordinator ? 'My profile' : 'Create your profile');
+  usePageTitle(editingProfile ? `Edit ${roleLabel} profile` : 'Create your profile');
 
   useEffect(() => {
-    if (editingMentor && user?.profile) {
-      setRole('mentor');
+    if (editingProfile && user) {
+      setRole(user.role);
       setValues((current) => ({
         ...current,
-        mentor: { ...current.mentor, ...mentorValuesFromProfile(user.profile) },
+        [user.role]: { ...current[user.role], ...profileValuesFromProfile(user.role, user.profile) },
       }));
       setProfileReady(true);
     }
-  }, [editingMentor, user]);
+  }, [editingProfile, user]);
 
   const v = values[activeRole];
-  const sections = editingMentor
-    ? FORMS.mentor.map((section) => ({
+  const sections = editingProfile
+    ? editableSectionsForRole(activeRole).map((section) => ({
         ...section,
         fields: section.fields.map((field) =>
-          field.name === 'resume' ? { ...field, required: false } : field
+          field.name === 'programRole' && activeRole === 'coordinator'
+            ? {
+                ...field,
+                type: 'info',
+                text: (values) => `${values.programRole || 'Not provided'} · This role cannot be changed after profile creation.`,
+              }
+            : field.name === 'resume'
+              ? { ...field, required: false }
+              : field
         ),
       }))
     : sectionsForRole(activeRole);
   const required = sections.flatMap((s) => s.fields.filter((f) => f.required));
   const missing = required.filter((f) => !isFilled(v[f.name]));
-  const passwordValid = editingMentor || (v.password.length >= 8 && new TextEncoder().encode(v.password).length <= 72);
-  const passwordMatches = editingMentor || v.password === v.confirmPassword;
+  const collegeEmailValid =
+    activeRole !== 'mentee' || /^[^\s@]+@psgtech\.ac\.in$/i.test(String(v.email ?? '').trim());
+  const passwordValid = editingProfile || (v.password.length >= 8 && new TextEncoder().encode(v.password).length <= 72);
+  const passwordMatches = editingProfile || v.password === v.confirmPassword;
   const done = required.filter(
     (field) =>
       isFilled(v[field.name]) &&
       (field.name !== 'password' || passwordValid) &&
-      (field.name !== 'confirmPassword' || passwordMatches)
+      (field.name !== 'confirmPassword' || passwordMatches) &&
+      (field.name !== 'email' || collegeEmailValid)
   ).length;
-  const complete = done === required.length;
+  const mobileValidForRole = mobileValid(v.mobile);
+  const complete = done === required.length && mobileValidForRole && collegeEmailValid;
   const missingLabels = [
     ...missing.map(missingName),
     !passwordValid && v.password ? 'a password of at least 8 characters' : null,
     !passwordMatches && v.confirmPassword ? 'matching passwords' : null,
+    !collegeEmailValid ? 'a college email ending in @psgtech.ac.in' : null,
+    !mobileValidForRole ? 'a valid 10-digit mobile number' : null,
   ].filter(Boolean);
   const pv = preview(activeRole, v);
 
   const pickRole = (key) => {
-    if (editingMentor) return;
+    if (editingProfile) return;
     setRole(key);
     setSubmitted(false);
     setError('');
   };
   const setField = (name) => (value) => {
-    setValues((current) => ({ ...current, [activeRole]: { ...current[activeRole], [name]: value } }));
+    const nextValue = name === 'mobile' ? String(value).replace(/\D/g, '').slice(0, 10) : value;
+    setValues((current) => ({ ...current, [activeRole]: { ...current[activeRole], [name]: nextValue } }));
     setError('');
   };
   const submit = async (event) => {
@@ -366,9 +408,9 @@ export default function Biodata() {
     setSaving(true);
     setError('');
     try {
-      if (editingMentor) {
+      if (editingProfile) {
         const { password: _password, confirmPassword: _confirmPassword, ...profile } = v;
-        const result = await updateMentorProfile(profile);
+        const result = await updateProfile(activeRole, profile);
         replaceUser(result.user);
       } else {
         const { password, confirmPassword: _confirmPassword, ...profile } = v;
@@ -399,10 +441,7 @@ export default function Biodata() {
       </main>
     );
   }
-  if (viewingCoordinator) {
-    return <CoordinatorProfile user={user} />;
-  }
-  if (status === 'authenticated' && !editingMentor) {
+  if (status === 'authenticated' && !editingProfile) {
     const home = {
       mentee: '/student',
       coordinator: '/dashboard',
@@ -410,8 +449,8 @@ export default function Biodata() {
     }[user?.role] || '/';
     return <Navigate to={home} replace />;
   }
-  if (editingMentor && !profileReady) {
-    return <main className="container page-main" role="status">Loading your mentor profile…</main>;
+  if (editingProfile && !profileReady) {
+    return <main className="container page-main" role="status">Loading your profile…</main>;
   }
 
   return (
@@ -419,9 +458,9 @@ export default function Biodata() {
       <header className="site-header">
         <div className="container site-header__inner" style={{ justifyContent: 'space-between' }}>
           <Brand />
-          {editingMentor ? (
-            <Link to="/mentor" className="btn btn--outline-light btn--sm" style={{ borderWidth: 1 }}>
-              Back to mentor dashboard
+          {editingProfile ? (
+            <Link to={profileHome} className="btn btn--outline-light btn--sm" style={{ borderWidth: 1 }}>
+              Back to {roleLabel} dashboard
             </Link>
           ) : (
             <span className="row" style={{ '--gap': '8px 14px', color: 'var(--line-2)', fontSize: 15 }}>
@@ -436,12 +475,12 @@ export default function Biodata() {
       <div className="subnav">
         <div className="container subnav__inner" style={{ minHeight: 48 }}>
           <nav aria-label="Breadcrumb" className="row small" style={{ '--gap': '6px' }}>
-            <Link to={editingMentor ? '/mentor' : '/login'} style={{ fontWeight: 700, textDecoration: 'none' }}>
-              {editingMentor ? 'Mentor dashboard' : 'Sign in'}
+            <Link to={editingProfile ? profileHome : '/login'} style={{ fontWeight: 700, textDecoration: 'none' }}>
+              {editingProfile ? `${roleLabel[0].toUpperCase()}${roleLabel.slice(1)} dashboard` : 'Sign in'}
             </Link>
             <span aria-hidden="true">›</span>
             <span aria-current="page" style={{ fontWeight: 700 }}>
-              {editingMentor ? 'My profile' : 'Bio-data'}
+              {editingProfile ? 'My profile' : 'Bio-data'}
             </span>
           </nav>
         </div>
@@ -450,7 +489,7 @@ export default function Biodata() {
       <main className="container page-main">
         <div className="page-title">
           <p className="eyebrow">Bio-data</p>
-          <h1 className="h2">{editingMentor ? 'Edit your mentor profile' : 'Create your profile'}</h1>
+          <h1 className="h2">{editingProfile ? `Edit your ${roleLabel} profile` : 'Create your profile'}</h1>
           <p className="sub" style={{ fontSize: 18 }}>
             Tell us about yourself so the program team can form the right pods. Fields marked{' '}
             <span className="field__req" style={{ fontWeight: 700 }}>
@@ -460,7 +499,7 @@ export default function Biodata() {
           </p>
         </div>
 
-        {!editingMentor ? (
+        {!editingProfile ? (
           <div className="grid-auto" style={{ '--min': '250px', '--gap': '12px' }} role="group" aria-label="I am filling this in as">
             {ROLES.map((r) => (
               <button key={r.key} type="button" className={'role-card' + (activeRole === r.key ? ' is-on' : '')} aria-pressed={activeRole === r.key} onClick={() => pickRole(r.key)}>
@@ -553,15 +592,17 @@ export default function Biodata() {
                   <Icon name="check" size={24} strokeWidth={2.6} />
                 </span>
                 <h2 className="h3" style={{ fontSize: 24 }}>
-                  {editingMentor ? 'Profile saved' : DONE[activeRole].title}
+                  {editingProfile ? 'Profile saved' : DONE[activeRole].title}
                 </h2>
                 <p className="slate">
-                  {editingMentor
-                    ? 'Your profile changes have been saved. Your mentor approval status has not changed.'
+                  {editingProfile
+                    ? activeRole === 'mentor'
+                      ? 'Your profile changes have been saved. Your mentor approval status has not changed.'
+                      : 'Your profile changes have been saved.'
                     : DONE[activeRole].body}
                 </p>
-                <Link to={editingMentor ? '/mentor' : DONE[activeRole].to} className="btn btn--gold btn--block">
-                  {editingMentor ? 'Back to mentor dashboard' : DONE[activeRole].cta}
+                <Link to={editingProfile ? profileHome : DONE[activeRole].to} className="btn btn--gold btn--block">
+                  {editingProfile ? `Back to ${roleLabel} dashboard` : DONE[activeRole].cta}
                 </Link>
                 <button type="button" className="btn btn--outline btn--sm" onClick={() => setSubmitted(false)}>
                   Edit profile
@@ -582,54 +623,6 @@ export default function Biodata() {
           </aside>
         </form>
       </main>
-    </div>
-  );
-}
-
-function CoordinatorProfile({ user }) {
-  const profile = user.profile || {};
-  const isHod = profile.programRole === 'Head of Department (HOD)';
-  const roleLabel = isHod ? 'HOD' : 'Program coordinator';
-  const displayedRole = isHod ? 'HOD' : profile.programRole || roleLabel;
-  const department = profile.assignedDepartment || profile.dept;
-  const details = [
-    ['Name', profile.name || user.name],
-    ['Staff ID', profile.staffId],
-    ['Designation', profile.designation],
-    ['Role', displayedRole],
-    ['Department', department],
-    ['Email', profile.email || user.email],
-    ['Mobile', profile.mobile],
-    ['Batch or class', profile.batch],
-  ];
-
-  return (
-    <div className="page-soft">
-      <PortalHeader
-        user={{ id: user.id, name: profile.name || user.name, role: isHod ? 'HOD' : 'Program coordinator' }}
-        tabs={[{ label: 'Overview', to: '/dashboard' }, { label: 'My profile', to: '/profile?role=coordinator' }]}
-        view="coordinator"
-        showSampleLabel={false}
-      />
-      <main className="container page-main coordinator-profile">
-        <header className="page-title">
-          <p className="eyebrow">{isHod ? 'HOD' : 'PROGRAM COORDINATOR'}</p>
-          <h1 className="h2">My profile</h1>
-          <p className="sub">Your coordinator account details and assigned department.</p>
-        </header>
-        <section className="dash-card" aria-labelledby="coordinator-profile-title">
-          <h2 id="coordinator-profile-title" className="title">Account details</h2>
-          <dl className="coordinator-profile__details">
-            {details.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value || 'Not provided'}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      </main>
-      <SiteFooter white />
     </div>
   );
 }
@@ -704,6 +697,8 @@ function FormField({ field, values, onChange, idPrefix, currentResume }) {
           minLength={field.minLength}
           maxLength={field.maxLength}
           autoComplete={field.autoComplete}
+          pattern={field.pattern}
+          inputMode={field.inputMode}
         />
       );
   }

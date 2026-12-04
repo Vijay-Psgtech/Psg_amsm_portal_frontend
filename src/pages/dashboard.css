@@ -513,6 +513,31 @@
   border-radius: var(--radius);
   background: #fff;
 }
+.coordinator-mentor-review {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-soft);
+}
+.coordinator-mentor-review__details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 10px 16px;
+}
+.coordinator-mentor-review__details dt {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.coordinator-mentor-review__details dd {
+  overflow-wrap: anywhere;
+}
+.coordinator-mentor-review__bio {
+  white-space: pre-wrap;
+}
 .coordinator-mentee__heading {
   display: flex;
   align-items: flex-start;

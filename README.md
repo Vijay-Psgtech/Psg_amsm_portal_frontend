@@ -36,6 +36,14 @@ Profiles are stored with their role-specific details; passwords are bcrypt-hashe
 
 The app's `AuthProvider` loads and owns the current user/profile and exposes login, logout, and refresh actions through `useAuth()`. It also shares the student dashboard, its loading/error state, and mentor-request actions through the same React Context. Components use context and services rather than making authentication requests directly; request handling lives in `src/services/`.
 
+Password recovery is available from the sign-in page for student, mentor, coordinator, and principal accounts. The API emails a hashed-at-rest 6-digit code (5-minute expiry, 60-second resend cooldown), limits verification attempts, then grants a short-lived single-use reset authorization. Configure the SMTP values in `server/.env` from `server/.env.example`; recovery does not reveal whether an email belongs to an account.
+
+Password recovery API:
+
+- `POST /api/auth/password-reset/request` accepts `{ "email": "..." }` and returns the same generic response whether the account exists or not.
+- `POST /api/auth/password-reset/verify` accepts `{ "email": "...", "otp": "123456" }` and returns a one-time reset token after successful verification.
+- `POST /api/auth/password-reset/complete` accepts `{ "resetToken": "...", "password": "...", "confirmPassword": "..." }` and consumes the token while updating the shared user's bcrypt password hash.
+
 ## Pages
 
 | Address | Page | What it shows |
@@ -46,6 +54,9 @@ The app's `AuthProvider` loads and owns the current user/profile and exposes log
 | `/journey` | Mentorship journey | Four session plans, phases, and outcomes |
 | `/dashboard` | Program coordinator dashboard | Selected department's mentee profiles, requests, progress, sessions, attendance, assessments, and problem workflow |
 | `/login` | Sign in | Password sign-in for students, alumni mentors and program coordinators |
+| `/forgot-password` | Forgot password | Request an email verification code |
+| `/verify-otp` | Verify reset code | Verify the emailed code before continuing |
+| `/reset-password` | Reset password | Set a new password after verification |
 | `/profile?role=mentor` | Bio-data | Register mentor, mentee (`role=mentee`) and program coordinator (`role=coordinator`) profiles |
 | `/student` | Student overview | The signed-in student's profile and persisted mentor-request status |
 | `/student/request` | Request a mentor | Four-step request flow using consenting mentor profiles and open MongoDB industry problems |

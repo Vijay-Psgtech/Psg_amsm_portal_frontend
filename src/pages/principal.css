@@ -57,6 +57,9 @@
 .principal-mentor__bio p {
   white-space: pre-wrap;
 }
+.principal-mentor__review {
+  width: min(100%, 440px);
+}
 @media (max-width: 600px) {
   .principal-mentor__heading,
   .principal-mentor__actions {

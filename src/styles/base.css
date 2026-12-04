@@ -561,6 +561,47 @@ button:disabled {
   color: var(--navy);
   font-size: 15px;
 }
+.password {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-right: 4px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.password:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(46, 94, 140, 0.12);
+  outline: 0;
+}
+.password__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--navy);
+  font-size: 15px;
+  outline: 0;
+}
+.password__toggle {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--slate);
+  cursor: pointer;
+}
 textarea.control {
   resize: vertical;
   padding: 10px 12px;
