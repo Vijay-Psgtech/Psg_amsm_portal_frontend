@@ -4,10 +4,10 @@ export function getPrincipalDashboard() {
   return apiRequest('/principal/dashboard');
 }
 
-export function reviewMentor(mentorId, decision) {
+export function reviewMentor(mentorId, decision, message = '') {
   return apiRequest(`/principal/mentors/${encodeURIComponent(mentorId)}/review`, {
     method: 'PATCH',
-    body: JSON.stringify({ decision }),
+    body: JSON.stringify({ decision, message }),
   });
 }
 
