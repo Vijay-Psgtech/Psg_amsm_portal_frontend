@@ -4,6 +4,13 @@ export function getCoordinatorDashboard() {
   return apiRequest('/coordinator/dashboard');
 }
 
+export function reviewMentorRecommendation(mentorId, decision) {
+  return apiRequest(`/coordinator/mentors/${encodeURIComponent(mentorId)}/recommendation`, {
+    method: 'PATCH',
+    body: JSON.stringify({ decision }),
+  });
+}
+
 export async function createIndustryProblem(problem) {
   const result = await apiRequest('/industry-problems', {
     method: 'POST',

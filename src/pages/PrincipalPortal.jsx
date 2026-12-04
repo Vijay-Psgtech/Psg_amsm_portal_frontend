@@ -10,6 +10,7 @@ import './principal.css';
 const FILTERS = [
   { key: 'pending', label: 'Pending review' },
   { key: 'approved', label: 'Approved' },
+  { key: 'on_hold', label: 'On hold' },
   { key: 'rejected', label: 'Rejected' },
   { key: 'all', label: 'All mentors' },
 ];
@@ -17,8 +18,10 @@ const FILTERS = [
 const statusClass = {
   pending: 'chip--warn',
   approved: 'chip--good',
+  on_hold: 'chip--warn',
   rejected: 'chip--muted',
 };
+const statusLabel = { on_hold: 'On hold' };
 
 function display(value) {
   if (Array.isArray(value)) return value.length ? value.join(', ') : 'Not provided';
@@ -65,9 +68,13 @@ export default function PrincipalPortal() {
     setError('');
     setNotice('');
     try {
-      await reviewMentor(mentorId, decision);
-      setNotice(decision === 'approved' ? 'Mentor approved. They can now sign in.' : 'Mentor profile rejected.');
+      const result = await reviewMentor(mentorId, decision);
       await refresh();
+      if (result.emailDelivery?.sent) {
+        setNotice(`${decision === 'approved' ? 'Mentor approved' : 'Mentor put on hold'} and email sent.`);
+      } else {
+        setError(result.emailDelivery?.message || 'Decision saved, but email delivery status is unavailable.');
+      }
     } catch (requestError) {
       setError(requestError.message || 'Unable to update this mentor review.');
     } finally {
@@ -76,7 +83,7 @@ export default function PrincipalPortal() {
   };
 
   const name = profile?.name || user?.name || 'Principal';
-  const stats = dashboard?.stats || { registered: 0, pending: 0, approved: 0, rejected: 0 };
+  const stats = dashboard?.stats || { registered: 0, pending: 0, approved: 0, on_hold: 0, rejected: 0 };
 
   return (
     <div className="page-soft">
@@ -91,7 +98,7 @@ export default function PrincipalPortal() {
           <div>
             <p className="mentor-welcome__eyebrow">PRINCIPAL PORTAL</p>
             <h1 className="h2">Mentor profile review</h1>
-            <p className="slate">Review mentor experience and resume before enabling account access.</p>
+            <p className="slate">Review the mentor profile, resume and department HOD recommendation before making the final decision.</p>
           </div>
           <button type="button" className="btn btn--outline btn--sm" disabled={loading} onClick={refresh}>
             {loading ? 'Refreshing…' : 'Refresh'}
@@ -108,6 +115,7 @@ export default function PrincipalPortal() {
               <Stat label="Mentors registered" value={stats.registered} />
               <Stat label="Pending review" value={stats.pending} />
               <Stat label="Approved" value={stats.approved} />
+              <Stat label="On hold" value={stats.on_hold} />
               <Stat label="Rejected" value={stats.rejected} />
             </section>
             <p className="muted small">The registration total includes every mentor profile, including those awaiting review.</p>
@@ -137,7 +145,7 @@ export default function PrincipalPortal() {
                         <p className="slate">{[item.role, item.org].filter(Boolean).join(' · ') || 'Role and organization not provided'}</p>
                       </div>
                       <span className={`chip ${statusClass[mentor.approvalStatus] || 'chip--muted'}`}>
-                        {mentor.approvalStatus}
+                        {statusLabel[mentor.approvalStatus] || mentor.approvalStatus}
                       </span>
                     </div>
 
@@ -146,6 +154,7 @@ export default function PrincipalPortal() {
                       <Detail label="Mobile" value={item.mobile} />
                       <Detail label="PSG Tech batch" value={item.batch} />
                       <Detail label="Degree" value={item.degree} />
+                      <Detail label="Department studied" value={item.departmentStudied} />
                       <Detail label="City" value={item.city} />
                       <Detail label="Industry" value={item.industry} />
                       <Detail label="Experience" value={item.experience} />
@@ -157,6 +166,22 @@ export default function PrincipalPortal() {
                       <Detail label="Time zone" value={item.timezone} />
                       <Detail label="Workplace problem" value={item.problem} />
                     </dl>
+
+                    <div className="principal-mentor__bio">
+                      <strong>Department HOD recommendation</strong>
+                      <p>
+                        {mentor.hodReview
+                          ? `${mentor.hodReview.decision.toUpperCase()}${mentor.hodReview.reviewedAt ? ` · ${new Date(mentor.hodReview.reviewedAt).toLocaleString()}` : ''}`
+                          : 'Pending'}
+                      </p>
+                    </div>
+
+                    {mentor.approvalStatus !== 'pending' ? (
+                      <p className={mentor.finalDecisionEmailStatus === 'failed' ? 'status status--warn' : 'muted small'}>
+                        Final decision email: {mentor.finalDecisionEmailStatus || 'Not recorded'}
+                        {mentor.finalDecisionEmailSentAt ? ` · Sent ${new Date(mentor.finalDecisionEmailSentAt).toLocaleString()}` : ''}
+                      </p>
+                    ) : null}
 
                     <div className="principal-mentor__bio">
                       <strong>Professional bio</strong>
@@ -179,7 +204,7 @@ export default function PrincipalPortal() {
                           <a className="text-link" href={item.linkedin} target="_blank" rel="noreferrer">LinkedIn profile</a>
                         ) : null}
                       </div>
-                      {mentor.approvalStatus === 'pending' ? (
+                      {mentor.approvalStatus === 'pending' && mentor.hodReview?.decision ? (
                         <div className="row">
                           <button
                             type="button"
@@ -193,11 +218,22 @@ export default function PrincipalPortal() {
                             type="button"
                             className="btn btn--outline btn--sm"
                             disabled={Boolean(busy)}
-                            onClick={() => decide(mentor.id, 'rejected')}
+                            onClick={() => decide(mentor.id, 'on_hold')}
                           >
-                            Reject
+                            Put on hold
                           </button>
                         </div>
+                      ) : mentor.approvalStatus === 'pending' ? (
+                        <span className="status status--warn">Awaiting department HOD recommendation.</span>
+                      ) : mentor.finalDecisionEmailStatus === 'failed' ? (
+                        <button
+                          type="button"
+                          className="btn btn--outline btn--sm"
+                          disabled={Boolean(busy)}
+                          onClick={() => decide(mentor.id, mentor.approvalStatus)}
+                        >
+                          {busy === mentor.id ? 'Sending…' : 'Retry decision email'}
+                        </button>
                       ) : null}
                     </div>
                   </article>

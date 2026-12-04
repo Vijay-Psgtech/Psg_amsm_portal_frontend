@@ -3,6 +3,8 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import Brand from '../components/Brand.jsx';
 import Icon from '../components/Icon.jsx';
 import { CheckField, ChipField, SelectField, TextField } from '../components/Field.jsx';
+import PortalHeader from '../components/PortalHeader.jsx';
+import SiteFooter from '../components/SiteFooter.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { DEPARTMENTS, FRAMEWORKS, PROFILE_INDUSTRIES, TRACKS, TRACK_FRAMEWORK, frameworkOfTrack, PATH_GUIDE } from '../data/taxonomy.js';
 import { initials, pct } from '../lib/format.js';
@@ -63,6 +65,7 @@ const FORMS = {
         { name: 'name', label: 'Full name', required: true },
         { name: 'batch', label: 'PSG Tech batch', required: true, placeholder: 'e.g. 1994–98' },
         { name: 'degree', label: 'Degree at PSG Tech', optional: true, placeholder: 'e.g. BE' },
+        { name: 'departmentStudied', label: 'Department studied at PSG Tech', type: 'select', required: true, options: DEPARTMENTS, placeholder: 'Select your department' },
         { name: 'email', label: 'Email', type: 'email', required: true },
         { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true },
         { name: 'city', label: 'City and country', required: true, placeholder: 'e.g. Chennai, India' },
@@ -226,7 +229,7 @@ const isFilled = (value) => (Array.isArray(value) ? value.length > 0 : typeof va
 const DONE = {
   mentor: {
     title: 'Profile submitted for review',
-    body: 'Your profile and resume have been sent to a principal for review. You can sign in to the mentor portal after approval.',
+    body: 'Your profile and resume have been sent to your department HOD and the Principal for review. You can sign in to the mentor portal after approval.',
     to: '/login?role=mentor',
     cta: 'Sign in',
   },
@@ -251,6 +254,7 @@ function preview(role, v) {
       ],
       meta: [
         v.batch && `PSG Tech batch ${v.batch}`,
+        v.departmentStudied && `Department studied: ${v.departmentStudied}`,
         v.city,
         `${v.pods === '2' ? '2 pods · 10 students' : '1 pod · 5 students'}${v.format ? ` · ${v.format}` : ''}`,
       ],
@@ -302,9 +306,10 @@ export default function Biodata() {
   const [profileReady, setProfileReady] = useState(false);
 
   const editingMentor = status === 'authenticated' && user?.role === 'mentor';
+  const viewingCoordinator = status === 'authenticated' && user?.role === 'coordinator';
   const activeRole = editingMentor ? 'mentor' : role;
 
-  usePageTitle(editingMentor ? 'Edit mentor profile' : 'Create your profile');
+  usePageTitle(editingMentor ? 'Edit mentor profile' : viewingCoordinator ? 'My profile' : 'Create your profile');
 
   useEffect(() => {
     if (editingMentor && user?.profile) {
@@ -393,6 +398,9 @@ export default function Biodata() {
         </div>
       </main>
     );
+  }
+  if (viewingCoordinator) {
+    return <CoordinatorProfile user={user} />;
   }
   if (status === 'authenticated' && !editingMentor) {
     const home = {
@@ -574,6 +582,53 @@ export default function Biodata() {
           </aside>
         </form>
       </main>
+    </div>
+  );
+}
+
+function CoordinatorProfile({ user }) {
+  const profile = user.profile || {};
+  const isHod = profile.programRole === 'Head of Department (HOD)';
+  const roleLabel = isHod ? 'Head of Department (HOD)' : 'Program coordinator';
+  const department = profile.assignedDepartment || profile.dept;
+  const details = [
+    ['Name', profile.name || user.name],
+    ['Staff ID', profile.staffId],
+    ['Designation', profile.designation],
+    ['Role', profile.programRole || roleLabel],
+    ['Department', department],
+    ['Email', profile.email || user.email],
+    ['Mobile', profile.mobile],
+    ['Batch or class', profile.batch],
+  ];
+
+  return (
+    <div className="page-soft">
+      <PortalHeader
+        user={{ id: user.id, name: profile.name || user.name, role: isHod ? 'Head of Department' : 'Program coordinator' }}
+        tabs={[{ label: 'Overview', to: '/dashboard' }, { label: 'My profile', to: '/profile?role=coordinator' }]}
+        view="coordinator"
+        showSampleLabel={false}
+      />
+      <main className="container page-main coordinator-profile">
+        <header className="page-title">
+          <p className="eyebrow">{isHod ? 'HEAD OF DEPARTMENT' : 'PROGRAM COORDINATOR'}</p>
+          <h1 className="h2">My profile</h1>
+          <p className="sub">Your coordinator account details and assigned department.</p>
+        </header>
+        <section className="dash-card" aria-labelledby="coordinator-profile-title">
+          <h2 id="coordinator-profile-title" className="title">Account details</h2>
+          <dl className="coordinator-profile__details">
+            {details.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value || 'Not provided'}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </main>
+      <SiteFooter white />
     </div>
   );
 }

@@ -2,6 +2,24 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+.coordinator-profile {
+  gap: 20px;
+}
+.coordinator-profile__details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 16px;
+}
+.coordinator-profile__details dt {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.coordinator-profile__details dd {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
 .dash-badge {
   display: inline-flex;
   align-items: center;

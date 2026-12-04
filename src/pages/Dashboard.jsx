@@ -6,6 +6,7 @@ import usePageTitle from '../lib/usePageTitle.js';
 import {
   createIndustryProblem,
   getCoordinatorDashboard,
+  reviewMentorRecommendation,
   setIndustryProblemStatus,
   updateIndustryProblem,
 } from '../services/portalService.js';
@@ -47,6 +48,7 @@ export default function Dashboard() {
   const [problem, setProblem] = useState(EMPTY_PROBLEM);
   const [editingProblem, setEditingProblem] = useState(null);
   const [problemActionId, setProblemActionId] = useState('');
+  const [mentorActionId, setMentorActionId] = useState('');
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -134,7 +136,23 @@ export default function Dashboard() {
     }
   };
 
+  const decideMentorRecommendation = async (mentorId, decision) => {
+    setMentorActionId(mentorId);
+    setError('');
+    setNotice('');
+    try {
+      await reviewMentorRecommendation(mentorId, decision);
+      setNotice(`HOD recommendation saved as ${decision.toUpperCase()}.`);
+      await refresh();
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to save this HOD recommendation.');
+    } finally {
+      setMentorActionId('');
+    }
+  };
+
   const name = profile?.name || user?.name || 'Coordinator';
+  const isHod = profile?.programRole === 'Head of Department (HOD)';
   const stats = dashboard?.stats;
   const mentorshipRows = (dashboard?.mentees || []).flatMap((mentee) =>
     (mentee.requests || []).map((request) => ({ mentee, request }))
@@ -149,17 +167,17 @@ export default function Dashboard() {
   return (
     <div className="page-soft">
       <PortalHeader
-        user={{ id: user?.id, name, role: 'Program coordinator' }}
+        user={{ id: user?.id, name, role: isHod ? 'Head of Department' : 'Program coordinator' }}
         tabs={[{ label: 'Overview', to: '/dashboard' }, { label: 'My profile', to: '/profile?role=coordinator' }]}
         view="coordinator"
         showSampleLabel={false}
       />
       <main className="container page-main">
         <header className="page-title">
-          <p className="eyebrow">PROGRAM COORDINATOR PORTAL</p>
+          <p className="eyebrow">{isHod ? 'HEAD OF DEPARTMENT PORTAL' : 'PROGRAM COORDINATOR PORTAL'}</p>
           <div className="row row--between">
             <div>
-              <h1 className="h2">Program dashboard</h1>
+              <h1 className="h2">{isHod ? 'Department dashboard' : 'Program dashboard'}</h1>
               <p className="sub" style={{ fontSize: 18 }}>
                 Department: <strong>{dashboard?.department || 'Loading department'}</strong> · Read-only access to this department’s mentees and progress.
               </p>
@@ -186,6 +204,70 @@ export default function Dashboard() {
               <Stat label="Closed problems" value={stats.problems.closed} />
               <Stat label="Archived problems" value={stats.problems.archived} />
             </section>
+
+            {dashboard.mentorReviewEnabled ? (
+              <section className="dash-card" aria-labelledby="mentor-review-title">
+                <div>
+                  <h2 id="mentor-review-title" className="title">Mentor applications for {dashboard.department}</h2>
+                  <p className="muted">Review alumni who studied in your department and record a yes/no recommendation for the Principal.</p>
+                </div>
+                {(dashboard.mentors || []).map((mentor) => (
+                  <article className="coordinator-mentee" key={mentor.id}>
+                    <header className="coordinator-mentee__heading">
+                      <div>
+                        <h3>{mentor.name}</h3>
+                        <span className="muted small">
+                          {[mentor.departmentStudied, mentor.degree, mentor.batch].filter(Boolean).join(' · ')}
+                        </span>
+                      </div>
+                      {mentor.email ? <a className="text-link" href={`mailto:${mentor.email}`}>{mentor.email}</a> : null}
+                    </header>
+                    <p className="muted small">
+                      {[mentor.role, mentor.org, mentor.industry, mentor.experience].filter(Boolean).join(' · ') || 'Professional details not provided'}
+                    </p>
+                    <p className="muted small">
+                      {[mentor.mobile, mentor.city, mentor.expertise].filter(Boolean).join(' · ')}
+                    </p>
+                    <p className="muted small">
+                      {[
+                        Array.isArray(mentor.tracks) ? mentor.tracks.join(', ') : mentor.tracks,
+                        mentor.pods && `${mentor.pods} pod(s)`,
+                        mentor.format,
+                        Array.isArray(mentor.slots) ? mentor.slots.join(', ') : mentor.slots,
+                        mentor.timezone,
+                      ].filter(Boolean).join(' · ')}
+                    </p>
+                    {mentor.bio ? <p>{mentor.bio}</p> : null}
+                    {mentor.problem ? <p className="muted small">Workplace problem: {mentor.problem}</p> : null}
+                    {mentor.linkedin ? <a className="text-link" href={mentor.linkedin} target="_blank" rel="noreferrer">LinkedIn profile</a> : null}
+                    <div className="row row--between">
+                      <span className={`chip ${mentor.hodReview === 'yes' ? 'chip--good' : mentor.hodReview === 'no' ? 'chip--muted' : 'chip--gold'}`}>
+                        HOD recommendation: {mentor.hodReview ? mentor.hodReview.toUpperCase() : 'Pending'}
+                      </span>
+                      <div className="row">
+                        <button
+                          type="button"
+                          className="btn btn--gold btn--sm"
+                          disabled={Boolean(mentorActionId)}
+                          onClick={() => decideMentorRecommendation(mentor.id, 'yes')}
+                        >
+                          {mentorActionId === mentor.id ? 'Saving…' : 'Yes'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--outline btn--sm"
+                          disabled={Boolean(mentorActionId)}
+                          onClick={() => decideMentorRecommendation(mentor.id, 'no')}
+                        >
+                          {mentorActionId === mentor.id ? 'Saving…' : 'No'}
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+                {!dashboard.mentors?.length ? <p className="empty">No mentor applications have selected this department yet.</p> : null}
+              </section>
+            ) : null}
 
             <div className="coordinator-dashboard-grid">
               <section className="dash-card" aria-labelledby="session-overview-title">

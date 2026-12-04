@@ -52,7 +52,8 @@ export default function MentorResumeSubmission() {
               <h1 className="auth-form__title">Submit your mentor resume</h1>
               <p className="slate">
                 Use the email and password on your existing mentor account. Submitting a new resume
-                returns your profile to pending review; you can sign in after a principal approves it.
+                returns your profile to pending review; your department HOD and the Principal must review it
+                before you can sign in again.
               </p>
             </div>
             <form className="stack" style={{ '--gap': '18px' }} onSubmit={submit}>
@@ -95,7 +96,7 @@ export default function MentorResumeSubmission() {
               {error ? <p role="alert" className="status status--warn">{error}</p> : null}
               {message ? <p role="status" className="status status--good">{message}</p> : null}
               <button type="submit" className="btn btn--gold btn--lg btn--block" disabled={submitting}>
-                {submitting ? 'Submitting…' : 'Submit for principal review'}
+                {submitting ? 'Submitting…' : 'Submit for review'}
                 <Icon name="arrowRight" size={18} strokeWidth={2.2} />
               </button>
             </form>
