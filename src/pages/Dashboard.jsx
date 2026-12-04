@@ -6,6 +6,7 @@ import usePageTitle from '../lib/usePageTitle.js';
 import {
   createIndustryProblem,
   getCoordinatorDashboard,
+  reviewDepartmentMentor,
   setIndustryProblemStatus,
   updateIndustryProblem,
 } from '../services/portalService.js';
@@ -39,7 +40,7 @@ function formatSessionDateTime(session) {
 }
 
 export default function Dashboard() {
-  usePageTitle('Program coordinator dashboard');
+  usePageTitle('Program team dashboard');
   const { user, profile } = useAuth();
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -47,6 +48,7 @@ export default function Dashboard() {
   const [problem, setProblem] = useState(EMPTY_PROBLEM);
   const [editingProblem, setEditingProblem] = useState(null);
   const [problemActionId, setProblemActionId] = useState('');
+  const [mentorReviewActionId, setMentorReviewActionId] = useState('');
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -134,6 +136,21 @@ export default function Dashboard() {
     }
   };
 
+  const decideMentorRecommendation = async (mentorId, decision) => {
+    setMentorReviewActionId(mentorId);
+    setError('');
+    setNotice('');
+    try {
+      await reviewDepartmentMentor(mentorId, decision);
+      setNotice(`HoD recommendation recorded as ${decision.toUpperCase()}. The Principal will make the final decision.`);
+      await refresh();
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to save this mentor recommendation.');
+    } finally {
+      setMentorReviewActionId('');
+    }
+  };
+
   const name = profile?.name || user?.name || 'Coordinator';
   const stats = dashboard?.stats;
   const mentorshipRows = (dashboard?.mentees || []).flatMap((mentee) =>
@@ -149,14 +166,14 @@ export default function Dashboard() {
   return (
     <div className="page-soft">
       <PortalHeader
-        user={{ id: user?.id, name, role: 'Program coordinator' }}
+        user={{ id: user?.id, name, role: profile?.programRole || 'Program coordinator' }}
         tabs={[{ label: 'Overview', to: '/dashboard' }, { label: 'My profile', to: '/profile?role=coordinator' }]}
         view="coordinator"
         showSampleLabel={false}
       />
       <main className="container page-main">
         <header className="page-title">
-          <p className="eyebrow">PROGRAM COORDINATOR PORTAL</p>
+          <p className="eyebrow">PROGRAM TEAM PORTAL</p>
           <div className="row row--between">
             <div>
               <h1 className="h2">Program dashboard</h1>
@@ -186,6 +203,65 @@ export default function Dashboard() {
               <Stat label="Closed problems" value={stats.problems.closed} />
               <Stat label="Archived problems" value={stats.problems.archived} />
             </section>
+
+            {dashboard.canReviewMentors ? (
+            <section className="dash-card" aria-labelledby="mentor-review-title">
+              <div>
+                <h2 id="mentor-review-title" className="title">Mentor profiles for {dashboard.department}</h2>
+                <p className="muted">Review mentors who studied in your department. Your yes/no recommendation is sent to the Principal; the Principal makes the final status decision and sends any notification email.</p>
+              </div>
+              {(dashboard.mentorReviews || []).map((mentor) => (
+                <article className="coordinator-mentor-review" key={mentor.id}>
+                  <header className="coordinator-mentee__heading">
+                    <div>
+                      <h3>{mentor.name}</h3>
+                      <span className="muted small">
+                        {[mentor.degree, mentor.batch && `PSG Tech batch ${mentor.batch}`].filter(Boolean).join(' · ') || 'Education details not provided'}
+                      </span>
+                    </div>
+                    {mentor.email ? <a className="text-link" href={`mailto:${mentor.email}`}>{mentor.email}</a> : null}
+                  </header>
+                  <dl className="coordinator-mentor-review__details">
+                    <div><dt>Department studied</dt><dd>{mentor.studyDepartment}</dd></div>
+                    <div><dt>Current role</dt><dd>{mentor.currentRole || 'Not provided'}</dd></div>
+                    <div><dt>Organization</dt><dd>{mentor.organization || 'Not provided'}</dd></div>
+                    <div><dt>Industry</dt><dd>{mentor.industry || 'Not provided'}</dd></div>
+                    <div><dt>Experience</dt><dd>{mentor.experience || 'Not provided'}</dd></div>
+                    <div><dt>Expertise</dt><dd>{mentor.expertise || 'Not provided'}</dd></div>
+                    <div><dt>Mentoring tracks</dt><dd>{mentor.tracks.length ? mentor.tracks.join(', ') : 'Not provided'}</dd></div>
+                  </dl>
+                  {mentor.bio ? <p className="muted coordinator-mentor-review__bio">{mentor.bio}</p> : null}
+                  <div className="row row--between">
+                    <span className={`chip ${mentor.recommendation === 'yes' ? 'chip--good' : mentor.recommendation === 'no' ? 'chip--muted' : 'chip--gold'}`}>
+                      HoD recommendation: {mentor.recommendation ? mentor.recommendation.toUpperCase() : 'Awaiting decision'}
+                      {mentor.reviewedAt ? ` · ${formatDate(mentor.reviewedAt)}` : ''}
+                    </span>
+                    <div className="row">
+                      <button
+                        type="button"
+                        className="btn btn--gold btn--sm"
+                        disabled={Boolean(mentorReviewActionId)}
+                        onClick={() => decideMentorRecommendation(mentor.id, 'yes')}
+                      >
+                        {mentorReviewActionId === mentor.id ? 'Saving…' : 'Yes'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--outline btn--sm"
+                        disabled={Boolean(mentorReviewActionId)}
+                        onClick={() => decideMentorRecommendation(mentor.id, 'no')}
+                      >
+                        {mentorReviewActionId === mentor.id ? 'Saving…' : 'No'}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+              {!dashboard.mentorReviews?.length ? (
+                <p className="empty">No mentors are awaiting a department recommendation.</p>
+              ) : null}
+            </section>
+            ) : null}
 
             <div className="coordinator-dashboard-grid">
               <section className="dash-card" aria-labelledby="session-overview-title">

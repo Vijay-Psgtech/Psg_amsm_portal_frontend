@@ -13,7 +13,7 @@ import './biodata.css';
 const ROLES = [
   { key: 'mentor', title: 'Mentor', sub: 'PSG Tech alumni', icon: 'user', tone: 'tone-navy-gold' },
   { key: 'mentee', title: 'Mentee', sub: 'Pre-final year student', icon: 'cap', tone: 'tone-blue' },
-  { key: 'coordinator', title: 'Program coordinator', sub: 'Faculty coordinator or department tutor', icon: 'presentation', tone: 'tone-gold' },
+  { key: 'coordinator', title: 'Program team', sub: 'Head of Department, faculty coordinator or department tutor', icon: 'presentation', tone: 'tone-gold' },
 ];
 
 const DUTIES = {
@@ -68,6 +68,7 @@ const FORMS = {
         { name: 'name', label: 'Full name', required: true },
         { name: 'batch', label: 'PSG Tech batch', type: 'select', required: true, options: PSG_BATCHES, placeholder: 'Select your batch' },
         { name: 'degree', label: 'Degree at PSG Tech', optional: true, placeholder: 'e.g. BE' },
+        { name: 'studyDepartment', label: 'Department studied at PSG Tech', type: 'select', required: true, options: DEPARTMENTS, placeholder: 'Select your department' },
         { name: 'email', label: 'Email', type: 'email', required: true },
         { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true, pattern: '[0-9]*', inputMode: 'numeric', maxLength: 10, hint: 'Enter a 10-digit mobile number.' },
         { name: 'city', label: 'City and country', required: true, placeholder: 'e.g. Chennai, India' },
@@ -254,7 +255,7 @@ const DONE = {
   mentee: { title: 'Profile saved', body: 'Your profile is ready. Sign in to request a mentor.', to: '/login?role=student', cta: 'Sign in' },
   coordinator: {
     title: 'Coordinator profile saved',
-    body: 'Your coordinator account is ready. Sign in to view sessions, attendance and progress for the department selected on your profile.',
+    body: 'Your program-team account is ready. Sign in to view sessions, attendance and progress for the department selected on your profile.',
     to: '/login?role=coordinator',
     cta: 'Go to sign in',
   },
