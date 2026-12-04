@@ -152,6 +152,7 @@ export default function PrincipalPortal() {
                       <Detail label="Mobile" value={item.mobile} />
                       <Detail label="PSG Tech batch" value={item.batch} />
                       <Detail label="Degree" value={item.degree} />
+                      <Detail label="Department studied" value={item.studyDepartment} />
                       <Detail label="City" value={item.city} />
                       <Detail label="Industry" value={item.industry} />
                       <Detail label="Experience" value={item.experience} />
@@ -163,6 +164,17 @@ export default function PrincipalPortal() {
                       <Detail label="Time zone" value={item.timezone} />
                       <Detail label="Workplace problem" value={item.problem} />
                     </dl>
+
+                    <div className="principal-mentor__bio">
+                      <strong>Department HoD recommendation</strong>
+                      <p>
+                        {mentor.hodReview
+                          ? `${mentor.hodReview.decision.toUpperCase()}${mentor.hodReview.reviewedAt ? ` · ${new Date(mentor.hodReview.reviewedAt).toLocaleString()}` : ''}`
+                          : item.studyDepartment
+                            ? 'Awaiting the department HoD recommendation.'
+                            : 'No studied department is recorded for this mentor.'}
+                      </p>
+                    </div>
 
                     <div className="principal-mentor__bio">
                       <strong>Professional bio</strong>
@@ -194,6 +206,9 @@ export default function PrincipalPortal() {
                       </div>
                       {mentor.approvalStatus !== 'approved' ? (
                         <div className="stack principal-mentor__review">
+                          {item.studyDepartment && !mentor.hodReview ? (
+                            <p className="status status--warn">The department HoD must submit a yes/no recommendation before final review.</p>
+                          ) : null}
                           {mentor.approvalStatus === 'pending' ? (
                             <label className="field">
                               <span className="field__label">Message for putting this mentor on hold</span>
@@ -215,7 +230,7 @@ export default function PrincipalPortal() {
                             <button
                               type="button"
                               className="btn btn--gold btn--sm"
-                              disabled={Boolean(busy)}
+                              disabled={Boolean(busy) || Boolean(item.studyDepartment && !mentor.hodReview)}
                               onClick={() => decide(mentor.id, 'approved')}
                             >
                               {busy === mentor.id ? 'Saving…' : 'Approve mentor'}
@@ -224,7 +239,7 @@ export default function PrincipalPortal() {
                               <button
                                 type="button"
                                 className="btn btn--outline btn--sm"
-                                disabled={Boolean(busy) || !(holdMessages[mentor.id] || '').trim()}
+                                disabled={Boolean(busy) || Boolean(item.studyDepartment && !mentor.hodReview) || !(holdMessages[mentor.id] || '').trim()}
                                 onClick={() => decide(mentor.id, 'on_hold')}
                               >
                                 Put On Hold
