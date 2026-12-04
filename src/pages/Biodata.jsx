@@ -6,7 +6,7 @@ import { CheckField, ChipField, SelectField, TextField } from '../components/Fie
 import { useAuth } from '../context/AuthContext.jsx';
 import { DEPARTMENTS, FRAMEWORKS, PROFILE_INDUSTRIES, TRACKS, TRACK_FRAMEWORK, frameworkOfTrack, PATH_GUIDE } from '../data/taxonomy.js';
 import { initials, pct } from '../lib/format.js';
-import { registerProfile, updateMentorProfile } from '../services/profileService.js';
+import { registerProfile, updateProfile } from '../services/profileService.js';
 import usePageTitle from '../lib/usePageTitle.js';
 import './biodata.css';
 
@@ -215,18 +215,22 @@ const sectionsForRole = (role) => [
   ACCOUNT_SECTION,
   ...(role === 'mentee' ? [MENTEE_CONSENT_SECTION] : []),
 ];
+const editableSectionsForRole = (role) => [
+  ...FORMS[role],
+  ...(role === 'mentee' ? [MENTEE_CONSENT_SECTION] : []),
+];
 const initialValues = () =>
   Object.fromEntries(
     Object.entries(FORMS).map(([role, sections]) => {
       const values = {};
-      [...sections, ACCOUNT_SECTION].forEach((s) => s.fields.forEach((f) => (values[f.name] = emptyValue(f))));
+      sectionsForRole(role).forEach((s) => s.fields.forEach((f) => (values[f.name] = emptyValue(f))));
       return [role, values];
     })
   );
 
-const mentorValuesFromProfile = (profile = {}) =>
+const profileValuesFromProfile = (role, profile = {}) =>
   Object.fromEntries(
-    FORMS.mentor.flatMap((section) =>
+    editableSectionsForRole(role).flatMap((section) =>
       section.fields.map((field) => [
         field.name,
         field.type === 'file' ? null : profile[field.name] ?? emptyValue(field),
@@ -317,25 +321,36 @@ export default function Biodata() {
   const [error, setError] = useState('');
   const [profileReady, setProfileReady] = useState(false);
 
-  const editingMentor = status === 'authenticated' && user?.role === 'mentor';
-  const activeRole = editingMentor ? 'mentor' : role;
+  const editingProfile = status === 'authenticated' && ['mentor', 'mentee', 'coordinator'].includes(user?.role);
+  const editingMentor = editingProfile && user.role === 'mentor';
+  const activeRole = editingProfile ? user.role : role;
+  const profileHome = {
+    mentor: '/mentor',
+    mentee: '/student',
+    coordinator: '/dashboard',
+  }[activeRole];
+  const roleLabel = {
+    mentor: 'mentor',
+    mentee: 'mentee',
+    coordinator: 'coordinator',
+  }[activeRole];
 
-  usePageTitle(editingMentor ? 'Edit mentor profile' : 'Create your profile');
+  usePageTitle(editingProfile ? `Edit ${roleLabel} profile` : 'Create your profile');
 
   useEffect(() => {
-    if (editingMentor && user?.profile) {
-      setRole('mentor');
+    if (editingProfile && user) {
+      setRole(user.role);
       setValues((current) => ({
         ...current,
-        mentor: { ...current.mentor, ...mentorValuesFromProfile(user.profile) },
+        [user.role]: { ...current[user.role], ...profileValuesFromProfile(user.role, user.profile) },
       }));
       setProfileReady(true);
     }
-  }, [editingMentor, user]);
+  }, [editingProfile, user]);
 
   const v = values[activeRole];
-  const sections = editingMentor
-    ? FORMS.mentor.map((section) => ({
+  const sections = editingProfile
+    ? editableSectionsForRole(activeRole).map((section) => ({
         ...section,
         fields: section.fields.map((field) =>
           field.name === 'resume' ? { ...field, required: false } : field
@@ -345,9 +360,9 @@ export default function Biodata() {
   const required = sections.flatMap((s) => s.fields.filter((f) => f.required));
   const missing = required.filter((f) => !isFilled(v[f.name]));
   const collegeEmailValid =
-    role !== 'mentee' || /^[^\s@]+@psgtech\.ac\.in$/i.test(String(v.email ?? '').trim());
-  const passwordValid = editingMentor || (v.password.length >= 8 && new TextEncoder().encode(v.password).length <= 72);
-  const passwordMatches = editingMentor || v.password === v.confirmPassword;
+    activeRole !== 'mentee' || /^[^\s@]+@psgtech\.ac\.in$/i.test(String(v.email ?? '').trim());
+  const passwordValid = editingProfile || (v.password.length >= 8 && new TextEncoder().encode(v.password).length <= 72);
+  const passwordMatches = editingProfile || v.password === v.confirmPassword;
   const done = required.filter(
     (field) =>
       isFilled(v[field.name]) &&
@@ -367,7 +382,7 @@ export default function Biodata() {
   const pv = preview(activeRole, v);
 
   const pickRole = (key) => {
-    if (editingMentor) return;
+    if (editingProfile) return;
     setRole(key);
     setSubmitted(false);
     setError('');
@@ -384,9 +399,9 @@ export default function Biodata() {
     setSaving(true);
     setError('');
     try {
-      if (editingMentor) {
+      if (editingProfile) {
         const { password: _password, confirmPassword: _confirmPassword, ...profile } = v;
-        const result = await updateMentorProfile(profile);
+        const result = await updateProfile(activeRole, profile);
         replaceUser(result.user);
       } else {
         const { password, confirmPassword: _confirmPassword, ...profile } = v;
@@ -417,7 +432,7 @@ export default function Biodata() {
       </main>
     );
   }
-  if (status === 'authenticated' && !editingMentor) {
+  if (status === 'authenticated' && !editingProfile) {
     const home = {
       mentee: '/student',
       coordinator: '/dashboard',
@@ -425,8 +440,8 @@ export default function Biodata() {
     }[user?.role] || '/';
     return <Navigate to={home} replace />;
   }
-  if (editingMentor && !profileReady) {
-    return <main className="container page-main" role="status">Loading your mentor profile…</main>;
+  if (editingProfile && !profileReady) {
+    return <main className="container page-main" role="status">Loading your profile…</main>;
   }
 
   return (
@@ -434,9 +449,9 @@ export default function Biodata() {
       <header className="site-header">
         <div className="container site-header__inner" style={{ justifyContent: 'space-between' }}>
           <Brand />
-          {editingMentor ? (
-            <Link to="/mentor" className="btn btn--outline-light btn--sm" style={{ borderWidth: 1 }}>
-              Back to mentor dashboard
+          {editingProfile ? (
+            <Link to={profileHome} className="btn btn--outline-light btn--sm" style={{ borderWidth: 1 }}>
+              Back to {roleLabel} dashboard
             </Link>
           ) : (
             <span className="row" style={{ '--gap': '8px 14px', color: 'var(--line-2)', fontSize: 15 }}>
@@ -451,12 +466,12 @@ export default function Biodata() {
       <div className="subnav">
         <div className="container subnav__inner" style={{ minHeight: 48 }}>
           <nav aria-label="Breadcrumb" className="row small" style={{ '--gap': '6px' }}>
-            <Link to={editingMentor ? '/mentor' : '/login'} style={{ fontWeight: 700, textDecoration: 'none' }}>
-              {editingMentor ? 'Mentor dashboard' : 'Sign in'}
+            <Link to={editingProfile ? profileHome : '/login'} style={{ fontWeight: 700, textDecoration: 'none' }}>
+              {editingProfile ? `${roleLabel[0].toUpperCase()}${roleLabel.slice(1)} dashboard` : 'Sign in'}
             </Link>
             <span aria-hidden="true">›</span>
             <span aria-current="page" style={{ fontWeight: 700 }}>
-              {editingMentor ? 'My profile' : 'Bio-data'}
+              {editingProfile ? 'My profile' : 'Bio-data'}
             </span>
           </nav>
         </div>
@@ -465,7 +480,7 @@ export default function Biodata() {
       <main className="container page-main">
         <div className="page-title">
           <p className="eyebrow">Bio-data</p>
-          <h1 className="h2">{editingMentor ? 'Edit your mentor profile' : 'Create your profile'}</h1>
+          <h1 className="h2">{editingProfile ? `Edit your ${roleLabel} profile` : 'Create your profile'}</h1>
           <p className="sub" style={{ fontSize: 18 }}>
             Tell us about yourself so the program team can form the right pods. Fields marked{' '}
             <span className="field__req" style={{ fontWeight: 700 }}>
@@ -475,7 +490,7 @@ export default function Biodata() {
           </p>
         </div>
 
-        {!editingMentor ? (
+        {!editingProfile ? (
           <div className="grid-auto" style={{ '--min': '250px', '--gap': '12px' }} role="group" aria-label="I am filling this in as">
             {ROLES.map((r) => (
               <button key={r.key} type="button" className={'role-card' + (activeRole === r.key ? ' is-on' : '')} aria-pressed={activeRole === r.key} onClick={() => pickRole(r.key)}>
@@ -568,15 +583,17 @@ export default function Biodata() {
                   <Icon name="check" size={24} strokeWidth={2.6} />
                 </span>
                 <h2 className="h3" style={{ fontSize: 24 }}>
-                  {editingMentor ? 'Profile saved' : DONE[activeRole].title}
+                  {editingProfile ? 'Profile saved' : DONE[activeRole].title}
                 </h2>
                 <p className="slate">
-                  {editingMentor
-                    ? 'Your profile changes have been saved. Your mentor approval status has not changed.'
+                  {editingProfile
+                    ? activeRole === 'mentor'
+                      ? 'Your profile changes have been saved. Your mentor approval status has not changed.'
+                      : 'Your profile changes have been saved.'
                     : DONE[activeRole].body}
                 </p>
-                <Link to={editingMentor ? '/mentor' : DONE[activeRole].to} className="btn btn--gold btn--block">
-                  {editingMentor ? 'Back to mentor dashboard' : DONE[activeRole].cta}
+                <Link to={editingProfile ? profileHome : DONE[activeRole].to} className="btn btn--gold btn--block">
+                  {editingProfile ? `Back to ${roleLabel} dashboard` : DONE[activeRole].cta}
                 </Link>
                 <button type="button" className="btn btn--outline btn--sm" onClick={() => setSubmitted(false)}>
                   Edit profile
