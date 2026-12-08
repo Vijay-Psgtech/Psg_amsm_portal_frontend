@@ -334,7 +334,8 @@ const profileValuesFromProfile = (role, profile = {}) => {
   );
   if (role === 'mentee') {
     const guidanceOptions = guidanceForPaths(values.paths);
-    values.help = values.help.filter((item) => guidanceOptions.includes(item));
+    values.help = (Array.isArray(values.help) ? values.help : [])
+      .filter((item) => guidanceOptions.includes(item));
     if (!values.paths.includes('STAR')) values.industries = [];
   }
   return values;
@@ -582,10 +583,15 @@ export default function Biodata() {
     setValues((current) => {
       const currentValues = current[activeRole];
       const updatedValues = { ...currentValues, [name]: nextValue };
-      if (activeRole === 'mentee' && name === 'path') {
+
+      // Keep only guidance that belongs to the mentee's currently selected path(s).
+      if (activeRole === 'mentee' && (name === 'path' || name === 'paths')) {
         const currentGuides = Array.isArray(currentValues.help) ? currentValues.help : [];
-        updatedValues.help = currentGuides.filter((guide) => PATH_GUIDE[nextValue]?.includes(guide));
+        const selectedPaths = name === 'paths' ? nextValue : (nextValue ? [nextValue] : []);
+        const allowedGuides = guidanceForPaths(selectedPaths);
+        updatedValues.help = currentGuides.filter((guide) => allowedGuides.includes(guide));
       }
+
       return { ...current, [activeRole]: updatedValues };
     });
     setError('');
@@ -886,7 +892,15 @@ function FormField({ field, values, onChange, idPrefix, currentResume }) {
     case 'multichips':
       return <ChipField multiple max={field.max} legend={field.label} required={field.required} optional={field.optional} options={field.options} value={value} onChange={onChange} />;
     case 'pathGuides':
-      return <PathGuideField field={field} path={values.path} value={value} onChange={onChange} />;
+      return (
+        <PathGuideField
+          field={field}
+          path={values.path}
+          paths={values.paths}
+          value={value}
+          onChange={onChange}
+        />
+      );
     case 'check':
       return <CheckField id={id} label={field.label} required={field.required} checked={value} onChange={onChange} />;
     case 'info':
@@ -918,11 +932,20 @@ function FormField({ field, values, onChange, idPrefix, currentResume }) {
   }
 }
 
-function PathGuideField({ field, path, value = [], onChange }) {
+function PathGuideField({ field, path, paths = [], value = [], onChange }) {
   const selected = Array.isArray(value) ? value : [];
+  const activePaths = Array.isArray(paths) && paths.length
+    ? paths
+    : path
+      ? [path]
+      : [];
 
   const toggleGuide = (guide) => {
-    onChange(selected.includes(guide) ? selected.filter((item) => item !== guide) : [...selected, guide]);
+    onChange(
+      selected.includes(guide)
+        ? selected.filter((item) => item !== guide)
+        : [...selected, guide]
+    );
   };
 
   return (
@@ -932,27 +955,38 @@ function PathGuideField({ field, path, value = [], onChange }) {
         {field.required ? <span className="field__req" aria-hidden="true"> *</span> : null}
       </legend>
       <div className="stack" style={{ '--gap': '12px' }}>
-        {Object.entries(field.options).map(([framework, guides]) => (
-          <div key={framework} className="stack" style={{ '--gap': '6px' }} role="group" aria-label={`${framework} guidance`}>
-            <span className="kicker">{framework}</span>
-            <div className="row" style={{ '--gap': '8px' }}>
-              {guides.map((guide) => {
-                const isSelected = selected.includes(guide);
-                return (
-                  <ToggleChip
-                    key={guide}
-                    on={isSelected}
-                    check
-                    disabled={framework !== path}
-                    onClick={() => toggleGuide(guide)}
-                  >
-                    {guide}
-                  </ToggleChip>
-                );
-              })}
+        {activePaths.map((framework) => {
+          const guides = guidanceForPaths([framework]);
+          return (
+            <div
+              key={framework}
+              className="stack"
+              style={{ '--gap': '6px' }}
+              role="group"
+              aria-label={`${framework} guidance`}
+            >
+              <span className="kicker">{framework}</span>
+              <div className="row" style={{ '--gap': '8px' }}>
+                {guides.map((guide) => {
+                  const isSelected = selected.includes(guide);
+                  return (
+                    <ToggleChip
+                      key={guide}
+                      on={isSelected}
+                      check
+                      onClick={() => toggleGuide(guide)}
+                    >
+                      {guide}
+                    </ToggleChip>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
+        {activePaths.length === 0 ? (
+          <p className="field__hint">Select a mentoring path to see its guidance choices.</p>
+        ) : null}
       </div>
     </fieldset>
   );
