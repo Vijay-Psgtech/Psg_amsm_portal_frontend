@@ -24,7 +24,7 @@ const ROLES = {
     profile: 'mentor',
   },
   coordinator: {
-    label: 'Program team',
+    label: 'HOD/pc/Tutor',
     idLabel: 'Staff email',
     placeholder: 'Your college staff email',
     hint: 'HODs, faculty coordinators and department tutors sign in with their staff account.',

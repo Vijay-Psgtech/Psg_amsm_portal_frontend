@@ -1,5 +1,10 @@
 import { apiRequest } from './apiClient.js';
 
+export async function getProfileValidationMode() {
+  const result = await apiRequest('/auth/profile-validation-mode');
+  return result.mode;
+}
+
 export function registerProfile({ role, profile, password }) {
   if (role === 'mentor' && typeof File !== 'undefined' && profile.resume instanceof File) {
     const formData = new FormData();

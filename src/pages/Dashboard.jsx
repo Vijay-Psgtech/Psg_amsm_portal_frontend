@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import usePageTitle from '../lib/usePageTitle.js';
 import {
   createIndustryProblem,
+  getDepartmentConversation,
   getCoordinatorDashboard,
   reviewDepartmentMentor,
   setIndustryProblemStatus,
@@ -49,6 +50,7 @@ export default function Dashboard() {
   const [editingProblem, setEditingProblem] = useState(null);
   const [problemActionId, setProblemActionId] = useState('');
   const [mentorReviewActionId, setMentorReviewActionId] = useState('');
+  const [departmentConversations, setDepartmentConversations] = useState({});
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -151,6 +153,34 @@ export default function Dashboard() {
     }
   };
 
+  const toggleDepartmentConversation = async (requestId) => {
+    const current = departmentConversations[requestId];
+    if (current?.open) {
+      setDepartmentConversations((conversations) => ({
+        ...conversations,
+        [requestId]: { ...conversations[requestId], open: false },
+      }));
+      return;
+    }
+
+    setDepartmentConversations((conversations) => ({
+      ...conversations,
+      [requestId]: { ...conversations[requestId], open: true, loading: true, error: '' },
+    }));
+    try {
+      const result = await getDepartmentConversation(requestId);
+      setDepartmentConversations((conversations) => ({
+        ...conversations,
+        [requestId]: { open: true, loading: false, messages: result.messages, error: '' },
+      }));
+    } catch (requestError) {
+      setDepartmentConversations((conversations) => ({
+        ...conversations,
+        [requestId]: { ...conversations[requestId], open: true, loading: false, error: requestError.message },
+      }));
+    }
+  };
+
   const name = profile?.name || user?.name || 'Coordinator';
   const stats = dashboard?.stats;
   const mentorshipRows = (dashboard?.mentees || []).flatMap((mentee) =>
@@ -222,15 +252,43 @@ export default function Dashboard() {
                     {mentor.email ? <a className="text-link" href={`mailto:${mentor.email}`}>{mentor.email}</a> : null}
                   </header>
                   <dl className="coordinator-mentor-review__details">
+                    <div><dt>Gender</dt><dd>{mentor.gender || 'Not provided'}</dd></div>
                     <div><dt>Department studied</dt><dd>{mentor.studyDepartment}</dd></div>
+                    <div><dt>Mobile</dt><dd>{mentor.mobile || 'Not provided'}</dd></div>
+                    <div><dt>City</dt><dd>{mentor.city || 'Not provided'}</dd></div>
+                    <div><dt>LinkedIn</dt><dd>{mentor.linkedin || 'Not provided'}</dd></div>
                     <div><dt>Current role</dt><dd>{mentor.currentRole || 'Not provided'}</dd></div>
                     <div><dt>Organization</dt><dd>{mentor.organization || 'Not provided'}</dd></div>
+                    <div><dt>Organization address</dt><dd>{mentor.organizationAddress || 'Not provided'}</dd></div>
                     <div><dt>Industry</dt><dd>{mentor.industry || 'Not provided'}</dd></div>
                     <div><dt>Experience</dt><dd>{mentor.experience || 'Not provided'}</dd></div>
                     <div><dt>Expertise</dt><dd>{mentor.expertise || 'Not provided'}</dd></div>
                     <div><dt>Mentoring tracks</dt><dd>{mentor.tracks.length ? mentor.tracks.join(', ') : 'Not provided'}</dd></div>
+                    <div><dt>Pods</dt><dd>{mentor.pods || 'Not provided'}</dd></div>
+                    <div><dt>Format</dt><dd>{mentor.format || 'Not provided'}</dd></div>
+                    <div><dt>Time slots</dt><dd>{mentor.slots.length ? mentor.slots.join(', ') : 'Not provided'}</dd></div>
+                    <div><dt>Time zone</dt><dd>{mentor.timezone || 'Not provided'}</dd></div>
+                    <div><dt>Industry problem</dt><dd>{mentor.problem || 'Not provided'}</dd></div>
                   </dl>
                   {mentor.bio ? <p className="muted coordinator-mentor-review__bio">{mentor.bio}</p> : null}
+                  {[
+                    mentor.enterpriseName,
+                    mentor.enterpriseAddress,
+                    mentor.yearEstablished,
+                    mentor.domains.length,
+                    mentor.entrepreneurBio,
+                  ].some(Boolean) ? (
+                    <div className="coordinator-mentor-review__bio">
+                      <strong>Form 3 · Entrepreneur profile</strong>
+                      <dl className="coordinator-mentor-review__details">
+                        <div><dt>Enterprise</dt><dd>{mentor.enterpriseName || 'Not provided'}</dd></div>
+                        <div><dt>Enterprise address</dt><dd>{mentor.enterpriseAddress || 'Not provided'}</dd></div>
+                        <div><dt>Year established</dt><dd>{mentor.yearEstablished || 'Not provided'}</dd></div>
+                        <div><dt>Domain strengths</dt><dd>{mentor.domains.length ? mentor.domains.join(', ') : 'Not provided'}</dd></div>
+                      </dl>
+                      {mentor.entrepreneurBio ? <p>{mentor.entrepreneurBio}</p> : null}
+                    </div>
+                  ) : null}
                   <div className="row row--between">
                     <span className={`chip ${mentor.recommendation === 'yes' ? 'chip--good' : mentor.recommendation === 'no' ? 'chip--muted' : 'chip--gold'}`}>
                       HoD recommendation: {mentor.recommendation ? mentor.recommendation.toUpperCase() : 'Awaiting decision'}
@@ -362,6 +420,18 @@ export default function Dashboard() {
                     </div>
                     {mentee.email ? <a className="text-link" href={`mailto:${mentee.email}`}>{mentee.email}</a> : null}
                   </header>
+                  <dl className="coordinator-mentor-review__details">
+                    <div><dt>Gender</dt><dd>{mentee.gender || 'Not provided'}</dd></div>
+                    <div><dt>Mobile</dt><dd>{mentee.mobile || 'Not provided'}</dd></div>
+                    <div><dt>Department tutor</dt><dd>{mentee.tutor || 'Not provided'}</dd></div>
+                    <div><dt>Mentoring paths</dt><dd>{mentee.paths.length ? mentee.paths.join(', ') : 'Not provided'}</dd></div>
+                    <div><dt>Industries</dt><dd>{mentee.industries.length ? mentee.industries.join(', ') : 'Not provided'}</dd></div>
+                    <div><dt>Guidance requested</dt><dd>{mentee.guidance.length ? mentee.guidance.join(', ') : 'Not provided'}</dd></div>
+                    <div><dt>Skills</dt><dd>{mentee.skills || 'Not provided'}</dd></div>
+                    <div><dt>Project / experience</dt><dd>{mentee.project || 'Not provided'}</dd></div>
+                    <div><dt>Preferred format</dt><dd>{mentee.format || 'Not provided'}</dd></div>
+                    <div><dt>Frequency</dt><dd>{mentee.frequency || 'Not provided'}</dd></div>
+                  </dl>
                   {mentee.requests.length ? (
                     mentee.requests.map((request) => (
                       <div className="coordinator-mentee__request" key={request.id}>
@@ -371,12 +441,53 @@ export default function Dashboard() {
                             {STATUS_LABELS[request.status] || request.status}
                           </span>
                         </div>
+                        <p className="muted small">
+                          Problem: {request.problem?.title || (request.mentorSuggestion ? 'Mentor to suggest' : 'Not selected')}
+                          {request.note ? ` · Note: ${request.note}` : ''}
+                        </p>
                         {request.status === 'accepted' ? (
                           <p className="muted small">
                             Framework progress: {request.progressStep ? `Step ${request.progressStep} of 4` : 'Not recorded'}
                             {' · '}
                             Assessment: {request.assessment?.rating ? `${request.assessment.rating} / 5` : 'Not assessed'}
                           </p>
+                        ) : null}
+                        {request.status === 'accepted' ? (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn--outline btn--sm"
+                              disabled={Boolean(departmentConversations[request.id]?.loading)}
+                              aria-expanded={Boolean(departmentConversations[request.id]?.open)}
+                              onClick={() => toggleDepartmentConversation(request.id)}
+                            >
+                              {departmentConversations[request.id]?.open ? 'Hide conversation' : 'View conversation'}
+                            </button>
+                            {departmentConversations[request.id]?.open ? (
+                              <section className="conversation" aria-label={`Mentor and mentee messages for ${mentee.name}`}>
+                                <strong>Mentor–mentee conversation · Read only</strong>
+                                {departmentConversations[request.id].loading ? (
+                                  <p className="muted small" role="status">Loading messages…</p>
+                                ) : null}
+                                {departmentConversations[request.id].error ? (
+                                  <p className="status status--warn" role="alert">{departmentConversations[request.id].error}</p>
+                                ) : null}
+                                {!departmentConversations[request.id].loading && !departmentConversations[request.id].error ? (
+                                  <div className="conversation__messages" aria-live="polite">
+                                    {departmentConversations[request.id].messages?.length ? (
+                                      departmentConversations[request.id].messages.map((message) => (
+                                        <article className="conversation__message" key={message.id}>
+                                          <strong>{message.senderName}</strong>
+                                          <span>{message.body}</span>
+                                          <time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString()}</time>
+                                        </article>
+                                      ))
+                                    ) : <p className="muted small">No messages in this conversation yet.</p>}
+                                  </div>
+                                ) : null}
+                              </section>
+                            ) : null}
+                          </>
                         ) : null}
                         {(request.sessions || []).map((session) => (
                           <div className="coordinator-mentee__session" key={session.number}>

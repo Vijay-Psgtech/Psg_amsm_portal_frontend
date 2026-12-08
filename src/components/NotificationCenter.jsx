@@ -46,6 +46,10 @@ export default function NotificationCenter() {
       }
     }
     setOpen(false);
+    if (user.role === 'mentor' && notification.type === 'message' && notification.requestId) {
+      navigate(`/mentor/mentees?requestId=${encodeURIComponent(notification.requestId)}`);
+      return;
+    }
     navigate(user.role === 'mentor' ? '/mentor/mentees' : '/student/progress');
   };
 

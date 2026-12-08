@@ -3,7 +3,7 @@ import PortalHeader from '../components/PortalHeader.jsx';
 import SiteFooter from '../components/SiteFooter.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import usePageTitle from '../lib/usePageTitle.js';
-import { getMentorResumeUrl, getPrincipalDashboard, reviewMentor } from '../services/principalService.js';
+import { getMentorResumeUrl, getPrincipalDashboard, reviewMentor, setProfileValidationMode } from '../services/principalService.js';
 import './portal.css';
 import './principal.css';
 
@@ -36,6 +36,7 @@ export default function PrincipalPortal() {
   const [filter, setFilter] = useState('pending');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
+  const [modeBusy, setModeBusy] = useState(false);
   const [holdMessages, setHoldMessages] = useState({});
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -81,6 +82,27 @@ export default function PrincipalPortal() {
     }
   };
 
+  const switchProfileValidationMode = async () => {
+    if (!dashboard || modeBusy) return;
+    const nextMode = dashboard.profileValidationMode === 'updated' ? 'legacy' : 'updated';
+    setModeBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const mode = await setProfileValidationMode(nextMode);
+      setDashboard((current) => current ? { ...current, profileValidationMode: mode } : current);
+      setNotice(
+        mode === 'updated'
+          ? 'Updated profile forms and validation are active. Ask users with an open profile form to reload it.'
+          : 'Previous profile forms and validation are active. Ask users with an open profile form to reload it.'
+      );
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to change profile validation mode.');
+    } finally {
+      setModeBusy(false);
+    }
+  };
+
   const name = profile?.name || user?.name || 'Principal';
   const stats = dashboard?.stats || { registered: 0, pending: 0, approved: 0, on_hold: 0 };
 
@@ -116,6 +138,28 @@ export default function PrincipalPortal() {
               <Stat label="Approved" value={stats.approved} />
               <Stat label="On Hold" value={stats.on_hold} />
             </section>
+            <section className="panel stack" aria-labelledby="profile-mode-title">
+              <div>
+                <p className="kicker">GLOBAL PROFILE SETTING</p>
+                <h2 id="profile-mode-title" className="panel__title">Profile form version</h2>
+                <p className="muted">
+                  Active version: <strong>{dashboard.profileValidationMode === 'updated' ? 'Updated' : 'Previous'}</strong>.
+                  This switch changes forms and server validation for all users.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn--outline"
+                disabled={modeBusy || loading}
+                onClick={switchProfileValidationMode}
+              >
+                {modeBusy
+                  ? 'Switching…'
+                  : dashboard.profileValidationMode === 'updated'
+                    ? 'Show previous profile forms'
+                    : 'Use updated profile forms'}
+              </button>
+            </section>
             <p className="muted small">The registration total includes every mentor profile, including those awaiting review.</p>
 
             <nav className="principal-filters" aria-label="Filter mentor profiles">
@@ -150,10 +194,12 @@ export default function PrincipalPortal() {
                     <dl className="principal-details">
                       <Detail label="Email" value={item.email} />
                       <Detail label="Mobile" value={item.mobile} />
+                      <Detail label="Gender" value={item.gender} />
                       <Detail label="PSG Tech batch" value={item.batch} />
                       <Detail label="Degree" value={item.degree} />
                       <Detail label="Department studied" value={item.studyDepartment} />
                       <Detail label="City" value={item.city} />
+                      <Detail label="Organization address" value={item.orgAddress} />
                       <Detail label="Industry" value={item.industry} />
                       <Detail label="Experience" value={item.experience} />
                       <Detail label="Expertise" value={item.expertise} />
@@ -164,6 +210,12 @@ export default function PrincipalPortal() {
                       <Detail label="Time zone" value={item.timezone} />
                       <Detail label="Workplace problem" value={item.problem} />
                     </dl>
+
+                    {!item.tracks?.length ? (
+                      <p className="status status--warn">
+                        No mentoring track is selected. Students cannot match this mentor to a request until at least one track is added.
+                      </p>
+                    ) : null}
 
                     <div className="principal-mentor__bio">
                       <strong>Department HoD recommendation</strong>
@@ -177,9 +229,24 @@ export default function PrincipalPortal() {
                     </div>
 
                     <div className="principal-mentor__bio">
-                      <strong>Professional bio</strong>
+                      <strong>Form 2 · Professional bio</strong>
                       <p>{display(item.bio)}</p>
                     </div>
+
+                    {[item.enterpriseName, item.enterpriseAddress, item.yearEstablished, item.domain1, item.domain2, item.domain3, item.entrepreneurBio].some(Boolean) ? (
+                      <div className="principal-mentor__bio">
+                        <strong>Form 3 · Entrepreneur profile</strong>
+                        <dl className="principal-details">
+                          <Detail label="Company / enterprise name" value={item.enterpriseName} />
+                          <Detail label="Address" value={item.enterpriseAddress} />
+                          <Detail label="Year established" value={item.yearEstablished} />
+                          <Detail label="Domain strength 1" value={item.domain1} />
+                          <Detail label="Domain strength 2" value={item.domain2} />
+                          <Detail label="Domain strength 3" value={item.domain3} />
+                        </dl>
+                        <p>{display(item.entrepreneurBio)}</p>
+                      </div>
+                    ) : null}
 
                     {mentor.approvalStatus === 'on_hold' && mentor.reviewMessage ? (
                       <div className="principal-mentor__bio">

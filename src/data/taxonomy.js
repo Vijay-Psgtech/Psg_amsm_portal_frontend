@@ -105,11 +105,15 @@ export const DEPARTMENTS = [
   'Textile',
 ];
 
-export const PATH_GUIDE = [
-  'Internship and placement preparation',
-  'Skills beyond the syllabus',
-  'Choosing a career path',
-  'Higher studies',
-  'Entrepreneurship',
-  'Research',
-];
+export const PATH_GUIDE = {
+  STAR: [
+    'Internship and placement preparation',
+    'Choosing a career path',
+    'Hackathon / Ideathon',
+  ],
+  GRAD: ['Higher studies', 'Research'],
+  IDEA: ['Skills beyond the syllabus', 'Entrepreneurship'],
+};
+
+export const guidanceForPaths = (paths = []) =>
+  ['STAR', 'GRAD', 'IDEA'].flatMap((key) => (paths.includes(key) ? PATH_GUIDE[key] : []));

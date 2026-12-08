@@ -39,6 +39,15 @@
   background: var(--gold-tint);
   font-size: 15px;
 }
+.bio-info--center {
+  text-align: center;
+  align-items: center;
+}
+.bio-info--center ol {
+  margin: 0;
+  padding-left: 22px;
+  text-align: left;
+}
 .bio-done {
   font-size: 22px;
   font-weight: 700;
