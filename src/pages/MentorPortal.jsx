@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import PortalHeader from '../components/PortalHeader.jsx';
 import ConversationPanel from '../components/ConversationPanel.jsx';
 import Icon from '../components/Icon.jsx';
@@ -44,6 +44,7 @@ const toLocalDateTimeInput = (value) => {
 
 export default function MentorPortal() {
   const { pathname } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const view = pathname.endsWith('/mentees') ? 'mentees' : pathname.endsWith('/problems') ? 'problems' : 'overview';
   usePageTitle(view === 'mentees' ? 'My mentees' : view === 'problems' ? 'Industry problems' : 'Mentor home');
   const { user, profile } = useAuth();
@@ -98,6 +99,13 @@ export default function MentorPortal() {
   const [attendance, setAttendance] = useState({});
   const [assessmentDrafts, setAssessmentDrafts] = useState({});
   const [activeConversation, setActiveConversation] = useState('');
+  const messageRequestId = searchParams.get('requestId');
+
+  useEffect(() => {
+    if (view !== 'mentees' || !messageRequestId || !members.some((request) => request.id === messageRequestId)) return;
+    setActiveConversation(messageRequestId);
+    setSearchParams({}, { replace: true });
+  }, [messageRequestId, members, setSearchParams, view]);
 
   const mentorList = (dashboard?.mentors || []).filter(
     (m) => (track === 'all' || m.tracks.includes(track)) && (industry === 'all' || m.industry === industry)
@@ -366,6 +374,7 @@ export default function MentorPortal() {
                         Problem: {request.problem?.title || (request.mentorSuggestion ? 'Mentor to suggest one' : 'Not selected')}
                       </span>
                       {request.note ? <span className="muted" style={{ fontSize: 13 }}>{request.note}</span> : null}
+                      <MenteeNeeds request={request} mentee={p} />
                     </div>
                     <div className="row" style={{ '--gap': '6px' }}>
                       <button
@@ -645,6 +654,7 @@ export default function MentorPortal() {
                     onSelect={(no) => updateProgress(request.id, no)}
                   />
                 </div>
+                <MenteeNeeds request={request} mentee={p} />
                 <div className="assessment-grid">
                   <div className="field">
                     <label className="field__label" htmlFor={`rating-${request.id}`}>Overall rating (1–5)</label>
@@ -773,6 +783,27 @@ export default function MentorPortal() {
       )}
       <SiteFooter />
     </div>
+  );
+}
+
+function MenteeNeeds({ request, mentee }) {
+  const needs = [
+    ['Department / year', [mentee.dept, mentee.year].filter(Boolean).join(' · ')],
+    ['Path', [request.path, FRAMEWORKS[request.path]?.name].filter(Boolean).join(' · ')],
+    ['Guidance requested', mentee.help?.join(', ')],
+    ['Industries of interest', mentee.industries?.join(', ')],
+    ['Skills', mentee.skills],
+    ['Project or experience', mentee.project],
+    ['Problem', request.problem?.title || (request.mentorSuggestion ? 'Mentor to suggest one' : '')],
+    ['Request note', request.note],
+  ].filter(([, value]) => value);
+
+  return (
+    <dl className="summary__list">
+      {needs.map(([label, value]) => (
+        <div key={label}><dt className="kicker">{label}</dt><dd>{value}</dd></div>
+      ))}
+    </dl>
   );
 }
 

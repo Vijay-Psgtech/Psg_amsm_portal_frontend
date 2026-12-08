@@ -5,9 +5,9 @@ import Icon from '../components/Icon.jsx';
 import { CheckField, ChipField, SelectField, TextField } from '../components/Field.jsx';
 import ToggleChip from '../components/ToggleChip.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { DEPARTMENTS, FRAMEWORKS, PROFILE_INDUSTRIES, TRACKS, TRACK_FRAMEWORK, frameworkOfTrack, PATH_GUIDE } from '../data/taxonomy.js';
+import { DEPARTMENTS, FRAMEWORKS, PROFILE_INDUSTRIES, TRACKS, TRACK_FRAMEWORK, frameworkOfTrack, guidanceForPaths } from '../data/taxonomy.js';
 import { initials, pct } from '../lib/format.js';
-import { registerProfile, updateProfile } from '../services/profileService.js';
+import { getProfileValidationMode, registerProfile, updateProfile } from '../services/profileService.js';
 import usePageTitle from '../lib/usePageTitle.js';
 import './biodata.css';
 
@@ -27,11 +27,31 @@ const DUTIES = {
 };
 
 const FORMATS = ['Online', 'In person (on campus)', 'Either'];
+const GENDER_OPTIONS = ['Female', 'Male', 'Non-binary', 'Other', 'Prefer not to say'];
+const MENTOR_WORK_NOTICE = [
+  'Alumni mentor who is working in an organization, kindly fill all the fields and upload your resume in Form 2.',
+  'Alumni mentor who is an entrepreneur, kindly fill all the fields and upload your resume in Form 3.',
+];
 const PSG_BATCHES = Array.from({ length: 9 }, (_, index) => {
   const start = 1994 + index;
   return start === 2002 ? '2002-2004' : `${start}-${start + 4}`;
 });
 const mobileValid = (value) => String(value ?? '').trim() === '' || /^\d{10}$/.test(String(value ?? '').trim());
+const emailValid = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value ?? '').trim());
+const establishmentYearValid = (value) => {
+  if (!value) return true;
+  if (!/^\d{4}$/.test(String(value))) return false;
+  const year = Number(value);
+  return year >= 1900 && year <= new Date().getFullYear();
+};
+const httpUrlValid = (value) => {
+  if (!value) return true;
+  try {
+    return ['http:', 'https:'].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+};
 const ACCOUNT_SECTION = {
   title: 'Account security',
   fields: [
@@ -67,25 +87,27 @@ const FORMS = {
       title: 'About you',
       fields: [
         { name: 'name', label: 'Full name', required: true },
-        { name: 'batch', label: 'PSG Tech batch', type: 'select', required: true, options: PSG_BATCHES, placeholder: 'Select your batch' },
+        { name: 'gender', label: 'Gender', type: 'select', optional: true, options: GENDER_OPTIONS, placeholder: 'Select your gender' },
+        { name: 'batch', label: 'PSG Tech batch', type: 'select', optional: true, options: PSG_BATCHES, placeholder: 'Select your batch' },
         { name: 'degree', label: 'Degree at PSG Tech', optional: true, placeholder: 'e.g. BE' },
         { name: 'studyDepartment', label: 'Department studied at PSG Tech', type: 'select', required: true, options: DEPARTMENTS, placeholder: 'Select your department' },
         { name: 'email', label: 'Email', type: 'email', required: true },
         { name: 'mobile', label: 'Mobile number', type: 'tel', optional: true, pattern: '[0-9]*', inputMode: 'numeric', maxLength: 10, hint: 'Enter a 10-digit mobile number.' },
-        { name: 'city', label: 'City and country', required: true, placeholder: 'e.g. Chennai, India' },
+        { name: 'city', label: 'City and country', optional: true, placeholder: 'e.g. Chennai, India' },
         { name: 'linkedin', label: 'LinkedIn profile', type: 'url', optional: true, placeholder: 'Profile link' },
       ],
     },
     {
-      title: 'Your work',
+      title: 'Your work — alumni mentor working in an organization (Form 2)',
       fields: [
-        { name: 'role', label: 'Current role', required: true, placeholder: 'e.g. Engineering Manager' },
-        { name: 'org', label: 'Organisation', required: true },
+        { name: 'role', label: 'Current role', optional: true, placeholder: 'e.g. Engineering Manager' },
+        { name: 'org', label: 'Company / organization name', optional: true },
+        { name: 'orgAddress', label: 'Organization address', optional: true },
         {
           name: 'industry',
           label: 'Industry',
           type: 'select',
-          required: true,
+          optional: true,
           options: PROFILE_INDUSTRIES,
           placeholder: 'Select your industry',
           hint: 'Mentors are grouped by industry, not by college department.',
@@ -94,13 +116,30 @@ const FORMS = {
           name: 'experience',
           label: 'Years of experience',
           type: 'select',
-          required: true,
+          optional: true,
           options: ['Under 10 years', '10–15 years', '15–20 years', '20–25 years', '25+ years'],
           placeholder: 'Select',
         },
         { name: 'expertise', label: 'Areas of expertise', optional: true, placeholder: 'e.g. Cloud platforms, data governance' },
-        { name: 'bio', label: 'Short bio', type: 'textarea', required: true, rows: 4, counter: 500, wide: true, placeholder: 'Your career so far, in a few lines' },
-        { name: 'resume', label: 'Resume (PDF)', type: 'file', required: true, accept: '.pdf,application/pdf', hint: 'PDF only, up to 5 MB. A principal reviewer can view this privately.' },
+        { name: 'bio', label: 'Short bio', type: 'textarea', optional: true, rows: 4, counter: 500, maxLength: 500, wide: true, placeholder: 'Your career so far, in a few lines' },
+      ],
+    },
+    {
+      title: 'Your work — alumni mentor who is an entrepreneur (Form 3)',
+      fields: [
+        { name: 'enterpriseName', label: 'Company / enterprise name', optional: true },
+        { name: 'enterpriseAddress', label: 'Address', optional: true },
+        { name: 'yearEstablished', label: 'Year of establishment', type: 'text', optional: true, pattern: '[0-9]{4}', maxLength: 4, placeholder: 'e.g. 2020' },
+        { name: 'domain1', label: 'Domain strength 1', optional: true },
+        { name: 'domain2', label: 'Domain strength 2', optional: true },
+        { name: 'domain3', label: 'Domain strength 3', optional: true },
+        { name: 'entrepreneurBio', label: 'Short bio', type: 'textarea', optional: true, rows: 4, counter: 500, maxLength: 500, wide: true, placeholder: 'Your enterprise and entrepreneurial experience, in a few lines' },
+      ],
+    },
+    {
+      title: 'Resume',
+      fields: [
+        { name: 'resume', label: 'Resume (PDF)', type: 'file', required: true, accept: '.pdf,application/pdf', hint: 'PDF only, up to 5 MB. One resume is required for review.' },
       ],
     },
     {
@@ -110,9 +149,18 @@ const FORMS = {
           name: 'tracks',
           label: 'Tracks you can guide',
           type: 'multichips',
-          required: true,
+          optional: true,
           wide: true,
           options: TRACKS.map((t) => ({ value: t, label: `${t} · ${TRACK_FRAMEWORK[t]}` })),
+        },
+        {
+          name: 'trackMatchingNotice',
+          label: 'Mentor matching',
+          type: 'info',
+          wide: true,
+          text: (values) => values.tracks.length
+            ? 'Students can match your profile to the paths covered by your selected tracks.'
+            : 'No mentoring track selected. Students cannot match your profile to a request until you select at least one track.',
         },
         {
           name: 'pods',
@@ -137,6 +185,7 @@ const FORMS = {
       title: 'About you',
       fields: [
         { name: 'name', label: 'Full name', required: true },
+        { name: 'gender', label: 'Gender', type: 'select', optional: true, options: GENDER_OPTIONS, placeholder: 'Select your gender' },
         { name: 'roll', label: 'Roll number', required: true },
         { name: 'dept', label: 'Department', type: 'select', required: true, options: DEPARTMENTS, placeholder: 'Select your department' },
         { name: 'year', label: 'Year', type: 'select', required: true, options: ['3rd year (pre-final)', 'Final year'], placeholder: 'Select' },
@@ -149,12 +198,22 @@ const FORMS = {
       title: 'Your path and interests',
       fields: [
         {
-          name: 'path',
-          label: 'Your path',
-          type: 'chips',
+          name: 'paths',
+          label: 'Choose your mentoring paths',
+          type: 'multichips',
           required: true,
+          max: 2,
           wide: true,
           options: Object.values(FRAMEWORKS).map((f) => ({ value: f.key, label: `${f.key} · ${f.want}` })),
+        },
+        {
+          name: 'pathGuidance',
+          label: 'Guidance updates by path',
+          type: 'info',
+          wide: true,
+          text: (values) => values.paths.length
+            ? `Guidance choices are tailored to ${values.paths.join(' and ')}.`
+            : 'Select up to two paths to see matching industries and guidance choices.',
         },
         { name: 'industries', label: 'Industries you are interested in', type: 'multichips', max: 3, wide: true, options: PROFILE_INDUSTRIES.filter((i) => i !== 'Other') },
         {
@@ -163,7 +222,7 @@ const FORMS = {
           type: 'pathGuides',
           required: true,
           wide: true,
-          options: PATH_GUIDE,
+          options: [],
         },
         { name: 'skills', label: 'Skills you have', optional: true, wide: true, placeholder: 'e.g. Python, CAD, circuit design' },
         { name: 'project', label: 'A project, internship or paper you could present', type: 'textarea', optional: true, wide: true, placeholder: 'You present this to your mentor in Session 2' },
@@ -175,6 +234,7 @@ const FORMS = {
       title: 'About you',
       fields: [
         { name: 'name', label: 'Full name', required: true },
+        { name: 'gender', label: 'Gender', type: 'select', optional: true, options: GENDER_OPTIONS, placeholder: 'Select your gender' },
         { name: 'staffId', label: 'Staff ID', required: true },
         { name: 'designation', label: 'Designation', type: 'select', required: true, options: ['Professor', 'Associate Professor', 'Assistant Professor', 'Other'], placeholder: 'Select' },
         { name: 'dept', label: 'Department', type: 'select', required: true, options: DEPARTMENTS, placeholder: 'Select your department' },
@@ -195,12 +255,6 @@ const FORMS = {
 };
 
 const MULTI = new Set(['multichips']);
-const MENTEE_CONSENT_SECTION = {
-  title: 'Profile sharing',
-  fields: [
-    { name: 'consent', label: 'Share this profile with my mentor and my department tutor', missing: 'consent to share your profile', type: 'check', optional: true, wide: true },
-  ],
-};
 const emptyValue = (field) => (
   field.defaultValue !== undefined
     ? field.defaultValue
@@ -215,12 +269,47 @@ const emptyValue = (field) => (
 const sectionsForRole = (role) => [
   ...FORMS[role],
   ACCOUNT_SECTION,
-  ...(role === 'mentee' ? [MENTEE_CONSENT_SECTION] : []),
 ];
-const editableSectionsForRole = (role) => [
-  ...FORMS[role],
-  ...(role === 'mentee' ? [MENTEE_CONSENT_SECTION] : []),
-];
+const editableSectionsForRole = (role) => FORMS[role];
+const LEGACY_MENTOR_REQUIRED = new Set([
+  'name', 'batch', 'studyDepartment', 'email', 'city', 'role', 'org', 'industry', 'experience', 'bio', 'tracks',
+]);
+const LEGACY_WORK_FIELDS = new Set(['role', 'org', 'industry', 'experience', 'expertise', 'bio']);
+const sectionsForValidationMode = (role, editingProfile, mode) => {
+  if (role === 'mentor' && mode === 'legacy') {
+    const about = FORMS.mentor[0];
+    const organizationFields = FORMS.mentor[1].fields
+      .filter((field) => LEGACY_WORK_FIELDS.has(field.name))
+      .map((field) => ({ ...field, required: LEGACY_MENTOR_REQUIRED.has(field.name), optional: !LEGACY_MENTOR_REQUIRED.has(field.name) }));
+    const resume = { ...FORMS.mentor[3].fields[0], required: !editingProfile };
+    const mentoring = {
+      ...FORMS.mentor[4],
+      fields: FORMS.mentor[4].fields
+        .filter((field) => field.name !== 'trackMatchingNotice')
+        .map((field) => field.name === 'tracks' ? { ...field, required: true, optional: false } : field),
+    };
+    return [
+      {
+        ...about,
+        fields: about.fields.map((field) => ({
+          ...field,
+          required: LEGACY_MENTOR_REQUIRED.has(field.name),
+          optional: !LEGACY_MENTOR_REQUIRED.has(field.name),
+        })),
+      },
+      { title: 'Your work', fields: [...organizationFields, resume] },
+      mentoring,
+      ...(!editingProfile ? [ACCOUNT_SECTION] : []),
+    ];
+  }
+  const sections = editingProfile ? editableSectionsForRole(role) : sectionsForRole(role);
+  return sections.map((section) => ({
+    ...section,
+    fields: section.fields.map((field) =>
+      field.name === 'resume' && editingProfile ? { ...field, required: false } : field
+    ),
+  }));
+};
 const initialValues = () =>
   Object.fromEntries(
     Object.entries(FORMS).map(([role, sections]) => {
@@ -230,15 +319,26 @@ const initialValues = () =>
     })
   );
 
-const profileValuesFromProfile = (role, profile = {}) =>
-  Object.fromEntries(
+const profileValuesFromProfile = (role, profile = {}) => {
+  const values = Object.fromEntries(
     editableSectionsForRole(role).flatMap((section) =>
       section.fields.map((field) => [
         field.name,
-        field.type === 'file' ? null : profile[field.name] ?? emptyValue(field),
+        field.type === 'file'
+          ? null
+          : field.name === 'paths'
+            ? (Array.isArray(profile.paths) && profile.paths.length ? profile.paths : profile.path ? [profile.path] : [])
+            : profile[field.name] ?? emptyValue(field),
       ])
     )
   );
+  if (role === 'mentee') {
+    const guidanceOptions = guidanceForPaths(values.paths);
+    values.help = values.help.filter((item) => guidanceOptions.includes(item));
+    if (!values.paths.includes('STAR')) values.industries = [];
+  }
+  return values;
+};
 
 /** How a missing field is named in "Still needed: …" (keeps acronyms such as PSG and ID). */
 const missingName = (field) =>
@@ -282,13 +382,13 @@ function preview(role, v) {
     };
   }
   if (role === 'mentee') {
-    const f = FRAMEWORKS[v.path];
+    const selectedPaths = Array.isArray(v.paths) ? v.paths : (v.path ? [v.path] : []);
     return {
       label: 'How your mentor sees you',
       name: v.name,
       line: `${v.dept || 'Department'} · ${v.year || 'Year'}`,
       chips: [
-        ...(f ? [{ label: `${f.key} · ${f.name}`, bg: f.tint, ink: f.ink }] : []),
+        ...selectedPaths.map((key) => FRAMEWORKS[key]).filter(Boolean).map((f) => ({ label: `${f.key} · ${f.name}`, bg: f.tint, ink: f.ink })),
         ...v.industries.map((i) => ({ label: i, bg: 'var(--chip-soft)', ink: 'var(--navy)' })),
       ],
       meta: [
@@ -322,10 +422,13 @@ export default function Biodata() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [profileReady, setProfileReady] = useState(false);
+  const [profileValidationMode, setProfileValidationMode] = useState(null);
+  const [profileModeError, setProfileModeError] = useState('');
 
   const editingProfile = status === 'authenticated' && ['mentor', 'mentee', 'coordinator'].includes(user?.role);
   const editingMentor = editingProfile && user.role === 'mentor';
   const activeRole = editingProfile ? user.role : role;
+  const v = values[activeRole];
   const profileHome = {
     mentor: '/mentor',
     mentee: '/student',
@@ -340,6 +443,20 @@ export default function Biodata() {
   usePageTitle(editingProfile ? `Edit ${roleLabel} profile` : 'Create your profile');
 
   useEffect(() => {
+    let active = true;
+    getProfileValidationMode()
+      .then((mode) => {
+        if (active) setProfileValidationMode(mode);
+      })
+      .catch((requestError) => {
+        if (active) setProfileModeError(requestError.message || 'Unable to load profile validation settings.');
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (editingProfile && user) {
       setRole(user.role);
       setValues((current) => ({
@@ -350,9 +467,12 @@ export default function Biodata() {
     }
   }, [editingProfile, user]);
 
-  const v = values[activeRole];
-  const sections = editingProfile
-    ? editableSectionsForRole(activeRole).map((section) => ({
+  const effectiveValidationMode = profileValidationMode || 'updated';
+  const formValues = activeRole === 'mentee' && effectiveValidationMode === 'legacy'
+    ? { ...v, path: v.path || v.paths[0] || '' }
+    : v;
+  const sections = sectionsForValidationMode(activeRole, editingProfile, effectiveValidationMode)
+    .map((section) => ({
         ...section,
         fields: section.fields.map((field) =>
           field.name === 'programRole' && activeRole === 'coordinator'
@@ -361,35 +481,95 @@ export default function Biodata() {
                 type: 'info',
                 text: (values) => `${values.programRole || 'Not provided'} · This role cannot be changed after profile creation.`,
               }
-            : field.name === 'resume'
+            : field.name === 'resume' && editingProfile
               ? { ...field, required: false }
               : field
         ),
-      }))
-    : sectionsForRole(activeRole);
-  const required = sections.flatMap((s) => s.fields.filter((f) => f.required));
-  const missing = required.filter((f) => !isFilled(v[f.name]));
+      }));
+  const visibleSections = sections.map((section) => ({
+    ...section,
+    fields: section.fields.flatMap((field) => {
+      if (activeRole !== 'mentee') return [field];
+      if (field.name === 'pathGuidance' && effectiveValidationMode === 'legacy') return [];
+      if (field.name === 'paths' && effectiveValidationMode === 'legacy') {
+        return [{ ...field, name: 'path', label: 'Your path', type: 'chips', max: undefined }];
+      }
+      const selectedPaths = effectiveValidationMode === 'legacy'
+        ? (formValues.path ? [formValues.path] : [])
+        : formValues.paths;
+      if (field.name === 'industries' && effectiveValidationMode === 'updated' && !selectedPaths.includes('STAR')) return [];
+      if (field.name === 'help') {
+        return [{
+          ...field,
+          options: guidanceForPaths(effectiveValidationMode === 'legacy' ? ['STAR', 'GRAD', 'IDEA'] : selectedPaths),
+        }];
+      }
+      return [field];
+    }),
+  }));
+  const mentorSections = activeRole === 'mentor'
+    ? [
+        ...visibleSections.slice(0, 1),
+        ...(effectiveValidationMode === 'updated'
+          ? [{ title: 'Mentor work form instructions', notice: MENTOR_WORK_NOTICE, fields: [] }]
+          : []),
+        ...visibleSections.slice(1),
+      ]
+    : visibleSections;
+  const visibleFormSections = activeRole === 'mentor' ? mentorSections : visibleSections;
+  const required = visibleFormSections.flatMap((s) => s.fields.filter((f) => f.required));
+  const missing = required.filter((f) => !isFilled(formValues[f.name]));
   const collegeEmailValid =
-    activeRole !== 'mentee' || /^[^\s@]+@psgtech\.ac\.in$/i.test(String(v.email ?? '').trim());
-  const passwordValid = editingProfile || (v.password.length >= 8 && new TextEncoder().encode(v.password).length <= 72);
-  const passwordMatches = editingProfile || v.password === v.confirmPassword;
+    activeRole !== 'mentee' || /^[^\s@]+@psgtech\.ac\.in$/i.test(String(formValues.email ?? '').trim());
+  const emailFormatValid = !formValues.email || emailValid(formValues.email);
+  const passwordValid = editingProfile || (formValues.password.length >= 8 && new TextEncoder().encode(formValues.password).length <= 72);
+  const passwordMatches = editingProfile || formValues.password === formValues.confirmPassword;
   const done = required.filter(
     (field) =>
-      isFilled(v[field.name]) &&
+      isFilled(formValues[field.name]) &&
       (field.name !== 'password' || passwordValid) &&
       (field.name !== 'confirmPassword' || passwordMatches) &&
       (field.name !== 'email' || collegeEmailValid)
   ).length;
-  const mobileValidForRole = mobileValid(v.mobile);
-  const complete = done === required.length && mobileValidForRole && collegeEmailValid;
+  const mobileValidForRole = mobileValid(formValues.mobile);
+  const yearValid = effectiveValidationMode === 'legacy'
+    || activeRole !== 'mentor'
+    || establishmentYearValid(formValues.yearEstablished);
+  const bioLengthsValid = effectiveValidationMode === 'legacy'
+    || activeRole !== 'mentor'
+    || [formValues.bio, formValues.entrepreneurBio].every((bio) => String(bio || '').length <= 500);
+  const linkedinValid = effectiveValidationMode === 'legacy'
+    || activeRole !== 'mentor'
+    || httpUrlValid(formValues.linkedin);
+  const workFormValid = activeRole !== 'mentor'
+    || effectiveValidationMode === 'legacy'
+    || Boolean(
+      (formValues.org && formValues.industry)
+      || (formValues.enterpriseName && establishmentYearValid(formValues.yearEstablished))
+    );
+  const validationModeReady = Boolean(profileValidationMode);
+  const complete = done === required.length
+    && mobileValidForRole
+    && collegeEmailValid
+    && emailFormatValid
+    && yearValid
+    && bioLengthsValid
+    && linkedinValid
+    && workFormValid
+    && validationModeReady;
   const missingLabels = [
     ...missing.map(missingName),
-    !passwordValid && v.password ? 'a password of at least 8 characters' : null,
-    !passwordMatches && v.confirmPassword ? 'matching passwords' : null,
+    !passwordValid && formValues.password ? 'a password of at least 8 characters' : null,
+    !passwordMatches && formValues.confirmPassword ? 'matching passwords' : null,
     !collegeEmailValid ? 'a college email ending in @psgtech.ac.in' : null,
+    !emailFormatValid ? 'a valid email address' : null,
     !mobileValidForRole ? 'a valid 10-digit mobile number' : null,
+    !yearValid ? 'a valid establishment year' : null,
+    !bioLengthsValid ? 'bios of 500 characters or fewer' : null,
+    !linkedinValid ? 'a valid LinkedIn URL' : null,
+    !workFormValid ? 'complete the minimum details for Form 2 or Form 3' : null,
   ].filter(Boolean);
-  const pv = preview(activeRole, v);
+  const pv = preview(activeRole, formValues);
 
   const pickRole = (key) => {
     if (editingProfile) return;
@@ -418,11 +598,19 @@ export default function Biodata() {
     setError('');
     try {
       if (editingProfile) {
-        const { password: _password, confirmPassword: _confirmPassword, ...profile } = v;
+        const { password: _password, confirmPassword: _confirmPassword, ...profile } = formValues;
+        if (activeRole === 'mentee') {
+          profile.path = effectiveValidationMode === 'legacy' ? formValues.path : formValues.paths[0] || '';
+          profile.paths = effectiveValidationMode === 'legacy' ? [profile.path] : formValues.paths;
+        }
         const result = await updateProfile(activeRole, profile);
         replaceUser(result.user);
       } else {
-        const { password, confirmPassword: _confirmPassword, ...profile } = v;
+        const { password, confirmPassword: _confirmPassword, ...profile } = formValues;
+        if (activeRole === 'mentee') {
+          profile.path = effectiveValidationMode === 'legacy' ? formValues.path : formValues.paths[0] || '';
+          profile.paths = effectiveValidationMode === 'legacy' ? [profile.path] : formValues.paths;
+        }
         await registerProfile({ role: activeRole, profile, password });
         setValues((current) => ({
           ...current,
@@ -507,6 +695,11 @@ export default function Biodata() {
             are required.
           </p>
         </div>
+        {profileModeError ? <p className="status status--warn" role="alert">{profileModeError}</p> : null}
+        {!profileValidationMode && !profileModeError ? <p className="status" role="status">Loading profile validation mode…</p> : null}
+        {profileValidationMode === 'legacy' ? (
+          <p className="status status--info" role="status">The previous profile form and validation rules are active.</p>
+        ) : null}
 
         {!editingProfile ? (
           <div className="grid-auto" style={{ '--min': '250px', '--gap': '12px' }} role="group" aria-label="I am filling this in as">
@@ -526,7 +719,16 @@ export default function Biodata() {
 
         <form className="split" onSubmit={submit} noValidate>
           <div className="split__main stack" style={{ '--gap': '20px' }}>
-            {sections.map((section, i) => (
+            {visibleFormSections.map((section, i) => (
+              section.notice ? (
+                <div key={section.title} className="bio-info bio-info--center" role="note">
+                  <strong>Mentor form instructions</strong>
+                  <ol>
+                    {section.notice.map((instruction) => <li key={instruction}>{instruction}</li>)}
+                  </ol>
+                  <span>Upload your resume once in the Resume section below.</span>
+                </div>
+              ) : (
               <section key={section.title} className="card stack" style={{ '--gap': '18px' }} aria-labelledby={`${activeRole}-s${i}`}>
                 <div className="numbered-title">
                   <span className="numbered-title__n" aria-hidden="true">
@@ -539,11 +741,12 @@ export default function Biodata() {
                 <div className="bio-grid">
                   {section.fields.map((field) => (
                     <div key={field.name} className={field.wide ? 'bio-grid__wide' : undefined}>
-                      <FormField field={field} values={v} onChange={setField(field.name)} idPrefix={activeRole} currentResume={editingMentor ? user.resume : null} />
+                      <FormField field={field} values={formValues} onChange={setField(field.name)} idPrefix={activeRole} currentResume={editingMentor ? user.resume : null} />
                     </div>
                   ))}
                 </div>
               </section>
+              )
             ))}
           </div>
 

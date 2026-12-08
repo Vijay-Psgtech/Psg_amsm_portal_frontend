@@ -4,6 +4,11 @@ export function getCoordinatorDashboard() {
   return apiRequest('/coordinator/dashboard');
 }
 
+export async function getDepartmentConversation(requestId) {
+  const result = await apiRequest(`/coordinator/requests/${encodeURIComponent(requestId)}/messages`);
+  return result;
+}
+
 export async function reviewDepartmentMentor(mentorId, decision) {
   const result = await apiRequest(`/coordinator/mentors/${encodeURIComponent(mentorId)}/review`, {
     method: 'PATCH',

@@ -473,6 +473,7 @@ function MentorPicker({ framework, mentors, selected, industry, industries, show
                 <span className="chip chip--navy">{item.industry}</span>
                 {item.tracks.map((track) => <TrackChip key={track} track={track} />)}
               </div>
+              <PublicMentorDetails mentor={item} />
               {framework && !item.tracks.includes(framework.track) ? <span className="small" style={{ color: 'var(--gold-ink)' }}>Does not list {framework.track} as a track</span> : null}
               <button
                 type="button"
@@ -489,6 +490,38 @@ function MentorPicker({ framework, mentors, selected, industry, industries, show
       </div>
       {mentors.length === 0 ? <p className="empty">No mentors match this filter. Try another industry or show all mentors.</p> : null}
     </section>
+  );
+}
+
+function PublicMentorDetails({ mentor }) {
+  const availability = [
+    mentor.format,
+    mentor.slots?.join(', '),
+    mentor.timezone,
+  ].filter(Boolean).join(' · ');
+  const workProfile = [
+    ['Education', [mentor.degree, mentor.studyDepartment, mentor.batch].filter(Boolean).join(' · ')],
+    ['Location', mentor.city],
+    ['Experience', mentor.experience],
+    ['Specialist areas', mentor.expertise],
+    ['Professional bio', mentor.bio],
+    ['Organization', [mentor.org, mentor.orgAddress].filter(Boolean).join(' · ')],
+    ['Enterprise', [mentor.enterpriseName, mentor.enterpriseAddress, mentor.yearEstablished].filter(Boolean).join(' · ')],
+    ['Domain strengths', mentor.domains?.join(', ')],
+    ['Entrepreneur bio', mentor.entrepreneurBio],
+    ['Availability', availability],
+    ['Mentoring capacity', mentor.pods ? `${mentor.pods} pod${mentor.pods === '1' ? '' : 's'}` : ''],
+    ['Industry problem', mentor.problem],
+    ['LinkedIn', mentor.linkedin],
+  ].filter(([, value]) => value);
+
+  if (!workProfile.length) return null;
+  return (
+    <dl className="summary__list">
+      {workProfile.map(([label, value]) => (
+        <div key={label}><dt className="kicker">{label}</dt><dd>{value}</dd></div>
+      ))}
+    </dl>
   );
 }
 

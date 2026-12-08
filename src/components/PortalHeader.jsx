@@ -20,12 +20,14 @@ export default function PortalHeader({ user, tabs, view, showSampleLabel = SHOW_
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
   const displayName = authUser?.profile?.name || authUser?.name || user.name;
-  const displayRole = {
+  const displayRole = authUser?.role === 'coordinator' && authUser.profile?.programRole === 'Head of Department (HOD)'
+    ? 'HOD'
+    : ({
     mentor: 'Alumni mentor',
     mentee: 'Student',
     coordinator: 'Program coordinator',
     principal: 'Principal reviewer',
-  }[authUser?.role] || user.role;
+  }[authUser?.role] || user.role);
   const signOut = async () => {
     setSigningOut(true);
     setSignOutError('');
