@@ -114,3 +114,14 @@ export const PATH_GUIDE = {
   GRAD: ['Higher Studies', 'Research'],
   IDEA: ['Skills beyond the syllabus', 'Entrepreneurship'],
 };
+
+/**
+ * Returns guidance options based on the selected paths.
+ */
+export const guidanceForPaths = (paths = []) => {
+  if (!Array.isArray(paths)) return [];
+
+  return [...new Set(
+    paths.flatMap((path) => PATH_GUIDE[path] || [])
+  )];
+};
