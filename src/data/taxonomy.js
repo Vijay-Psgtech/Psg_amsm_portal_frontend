@@ -109,11 +109,8 @@ export const PATH_GUIDE = {
   STAR: [
     'Internship and placement preparation',
     'Choosing a career path',
-    'Hackathon / Ideathon',
+    'Hackathon/ Ideathon',
   ],
-  GRAD: ['Higher studies', 'Research'],
+  GRAD: ['Higher Studies', 'Research'],
   IDEA: ['Skills beyond the syllabus', 'Entrepreneurship'],
 };
-
-export const guidanceForPaths = (paths = []) =>
-  ['STAR', 'GRAD', 'IDEA'].flatMap((key) => (paths.includes(key) ? PATH_GUIDE[key] : []));

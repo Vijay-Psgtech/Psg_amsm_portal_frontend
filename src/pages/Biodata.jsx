@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import Brand from '../components/Brand.jsx';
 import Icon from '../components/Icon.jsx';
 import { CheckField, ChipField, SelectField, TextField } from '../components/Field.jsx';
+import ToggleChip from '../components/ToggleChip.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { DEPARTMENTS, FRAMEWORKS, PROFILE_INDUSTRIES, TRACKS, TRACK_FRAMEWORK, frameworkOfTrack, guidanceForPaths } from '../data/taxonomy.js';
 import { initials, pct } from '../lib/format.js';
@@ -218,7 +219,7 @@ const FORMS = {
         {
           name: 'help',
           label: 'Where you want guidance',
-          type: 'multichips',
+          type: 'pathGuides',
           required: true,
           wide: true,
           options: [],
@@ -579,19 +580,13 @@ export default function Biodata() {
   const setField = (name) => (value) => {
     const nextValue = name === 'mobile' ? String(value).replace(/\D/g, '').slice(0, 10) : value;
     setValues((current) => {
-      const currentRoleValues = current[activeRole];
-      if (activeRole !== 'mentee' || name !== 'paths') {
-        return { ...current, [activeRole]: { ...currentRoleValues, [name]: nextValue } };
+      const currentValues = current[activeRole];
+      const updatedValues = { ...currentValues, [name]: nextValue };
+      if (activeRole === 'mentee' && name === 'path') {
+        const currentGuides = Array.isArray(currentValues.help) ? currentValues.help : [];
+        updatedValues.help = currentGuides.filter((guide) => PATH_GUIDE[nextValue]?.includes(guide));
       }
-      const selectedPaths = Array.isArray(nextValue) ? nextValue : [];
-      const nextMenteeValues = {
-        ...currentRoleValues,
-        paths: selectedPaths,
-        path: selectedPaths[0] || '',
-        help: currentRoleValues.help.filter((item) => guidanceForPaths(selectedPaths).includes(item)),
-      };
-      if (!selectedPaths.includes('STAR')) nextMenteeValues.industries = [];
-      return { ...current, [activeRole]: nextMenteeValues };
+      return { ...current, [activeRole]: updatedValues };
     });
     setError('');
   };
@@ -890,6 +885,8 @@ function FormField({ field, values, onChange, idPrefix, currentResume }) {
       return <ChipField legend={field.label} required={field.required} optional={field.optional} options={field.options} value={value} onChange={onChange} />;
     case 'multichips':
       return <ChipField multiple max={field.max} legend={field.label} required={field.required} optional={field.optional} options={field.options} value={value} onChange={onChange} />;
+    case 'pathGuides':
+      return <PathGuideField field={field} path={values.path} value={value} onChange={onChange} />;
     case 'check':
       return <CheckField id={id} label={field.label} required={field.required} checked={value} onChange={onChange} />;
     case 'info':
@@ -919,4 +916,44 @@ function FormField({ field, values, onChange, idPrefix, currentResume }) {
         />
       );
   }
+}
+
+function PathGuideField({ field, path, value = [], onChange }) {
+  const selected = Array.isArray(value) ? value : [];
+
+  const toggleGuide = (guide) => {
+    onChange(selected.includes(guide) ? selected.filter((item) => item !== guide) : [...selected, guide]);
+  };
+
+  return (
+    <fieldset className="fieldset">
+      <legend>
+        {field.label}
+        {field.required ? <span className="field__req" aria-hidden="true"> *</span> : null}
+      </legend>
+      <div className="stack" style={{ '--gap': '12px' }}>
+        {Object.entries(field.options).map(([framework, guides]) => (
+          <div key={framework} className="stack" style={{ '--gap': '6px' }} role="group" aria-label={`${framework} guidance`}>
+            <span className="kicker">{framework}</span>
+            <div className="row" style={{ '--gap': '8px' }}>
+              {guides.map((guide) => {
+                const isSelected = selected.includes(guide);
+                return (
+                  <ToggleChip
+                    key={guide}
+                    on={isSelected}
+                    check
+                    disabled={framework !== path}
+                    onClick={() => toggleGuide(guide)}
+                  >
+                    {guide}
+                  </ToggleChip>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </fieldset>
+  );
 }
