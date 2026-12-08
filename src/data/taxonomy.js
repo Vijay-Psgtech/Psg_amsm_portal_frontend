@@ -1,3 +1,4 @@
+
 /**
  * Shared vocabulary for the portal: the three paths, the four-step rhythm,
  * mentor industries and college departments.
@@ -56,8 +57,15 @@ export const RHYTHM = ['Understand', 'Define', 'Act', 'Review'];
 
 /** Mentoring tracks a mentor can offer, and the framework each one uses. */
 export const TRACKS = ['Career', 'Entrepreneur', 'Higher studies'];
-export const TRACK_FRAMEWORK = { Career: 'STAR', Entrepreneur: 'IDEA', 'Higher studies': 'GRAD' };
-export const frameworkOfTrack = (track) => FRAMEWORKS[TRACK_FRAMEWORK[track]];
+
+export const TRACK_FRAMEWORK = {
+  Career: 'STAR',
+  Entrepreneur: 'IDEA',
+  'Higher studies': 'GRAD',
+};
+
+export const frameworkOfTrack = (track) =>
+  FRAMEWORKS[TRACK_FRAMEWORK[track]];
 
 /** Mentors are grouped by the industry they work in, not by college department. */
 export const MENTOR_INDUSTRIES = [
@@ -116,12 +124,12 @@ export const PATH_GUIDE = {
 };
 
 /**
- * Returns guidance options based on the selected paths.
+ * Returns the guidance choices belonging to the supplied framework paths.
+ * The result is a flat, duplicate-free array used by the bio-data form.
  */
 export const guidanceForPaths = (paths = []) => {
   if (!Array.isArray(paths)) return [];
 
-  return [...new Set(
-    paths.flatMap((path) => PATH_GUIDE[path] || [])
-  )];
+  return [...new Set(paths.flatMap((path) => PATH_GUIDE[path] || []))];
 };
+
