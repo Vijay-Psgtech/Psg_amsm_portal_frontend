@@ -261,6 +261,29 @@
   min-height: 44px;
   text-decoration: none;
 }
+.site-footer__credit {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.site-footer__credit strong {
+  color: var(--navy);
+  font-weight: 700;
+}
+.site-footer__credit-mark {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+}
 
 /* Page shells */
 .page-soft {
