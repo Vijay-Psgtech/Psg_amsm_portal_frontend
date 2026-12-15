@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { PROGRAM_CONTACT_EMAIL } from '../config.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function SiteFooter({ white = false }) {
@@ -8,7 +7,7 @@ export default function SiteFooter({ white = false }) {
   const LINKS = [
     { to: '/', label: 'Home' },
     { to: '/pillars', label: 'Five pillars', signedInOnly: true },
-    { to: '/frameworks', label: 'Frameworks', signedInOnly: true },
+    { to: '/frameworks', label: 'Frameworks', signedInOnly: true },	
     { to: '/journey', label: 'Mentorship journey', signedInOnly: true },
     { to: '/dashboard', label: 'Impact dashboard' },
     { to: '/student', label: 'Student portal' },
@@ -20,7 +19,7 @@ export default function SiteFooter({ white = false }) {
         <div className="stack" style={{ '--gap': '6px' }}>
           <span className="site-footer__title">Mentor – Mentee program at PSG Tech</span>
           <span className="small">
-            An initiative of PSG Tech alumni, batch 1994–98 · Contact: {PROGRAM_CONTACT_EMAIL}
+            An initiative of PSG Tech alumni, batch 1994–98.
           </span>
         </div>
         <nav className="site-footer__links" aria-label="Footer">
@@ -30,6 +29,13 @@ export default function SiteFooter({ white = false }) {
             </Link>
           ))}
         </nav>
+        <div className="site-footer__credit">
+          <span className="site-footer__credit-mark" aria-hidden="true" />
+          <span>
+            Developed &amp; maintained by{' '}
+            <strong>Web Team, Central IT Services</strong>.
+          </span>
+        </div>
       </div>
     </footer>
   );
