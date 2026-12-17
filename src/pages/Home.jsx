@@ -5,21 +5,18 @@ import SiteFooter from '../components/SiteFooter.jsx';
 import Icon from '../components/Icon.jsx';
 import { HERO_IMAGE, HERO_IMAGE_ALT, ROLE_HOME } from '../config.js';
 import { JOURNEY, MISSION, ORIGIN, ORIGIN_STEPS, VISION } from '../data/content.js';
-import { PODS } from '../data/pods.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { applyFilters, DEFAULT_FILTERS, keyFigures } from '../lib/dashboard.js';
+import { getImpactStats } from '../services/impactService.js';
 import { getMentorDashboard } from '../services/mentorService.js';
 import usePageTitle from '../lib/usePageTitle.js';
 import './home.css';
 
-const all = applyFilters(PODS, DEFAULT_FILTERS);
-const IMPACT = keyFigures(all.rows, all.pods);
-const IMPACT_STATS = [
-  { value: IMPACT.mentors, label: 'Alumni mentors', icon: 'users' },
-  { value: IMPACT.students, label: 'Students reached', icon: 'cap' },
-  { value: IMPACT.pods, label: 'Mentor pods', icon: 'network' },
-  { value: IMPACT.sessions, label: 'Sessions held', icon: 'monitor' },
-  { value: `${IMPACT.attendance}%`, label: 'Average attendance', icon: 'userCheck' },
+const IMPACT_STAT_ITEMS = [
+  { key: 'mentors', label: 'Alumni mentors', icon: 'users' },
+  { key: 'students', label: 'Students reached', icon: 'cap' },
+  { key: 'pods', label: 'Mentor pods', icon: 'network' },
+  { key: 'sessions', label: 'Sessions held', icon: 'monitor' },
+  { key: 'attendance', label: 'Average attendance', icon: 'userCheck', suffix: '%' },
 ];
 
 const ABOUT_CARDS = [
@@ -249,6 +246,25 @@ function MentorHome({ user }) {
 }
 
 function ImpactStrip() {
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      setStats(await getImpactStats());
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to load program impact figures.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
   return (
     <section className="home-impact" aria-labelledby="impact-title">
       <div className="container">
@@ -259,15 +275,27 @@ function ImpactStrip() {
           </Link>
         </div>
         <div className="home-impact__grid">
-          {IMPACT_STATS.map((stat) => (
+          {IMPACT_STAT_ITEMS.map((stat) => (
             <div className="home-impact__item" key={stat.label}>
               <span className="icon-circle tone-navy"><Icon name={stat.icon} size={21} /></span>
-              <strong>{stat.value}</strong>
+              <strong>{stats ? `${stats[stat.key]}${stat.suffix || ''}` : '—'}</strong>
               <span>{stat.label}</span>
             </div>
           ))}
         </div>
-        <p className="muted small" style={{ marginTop: 12 }}>Illustrative sample figures; see the dashboard for the full breakdown.</p>
+        {loading ? <p className="muted small" role="status">Loading live program figures…</p> : null}
+        {error ? (
+          <p className="muted small" role="alert" style={{ marginTop: 12 }}>
+            {error}{' '}
+            <button type="button" className="text-link" onClick={refresh} disabled={loading}>
+              Try again
+            </button>
+          </p>
+        ) : (
+          <p className="muted small" style={{ marginTop: 12 }}>
+            Figures reflect approved mentors, accepted mentor matches and recorded session attendance.
+          </p>
+        )}
       </div>
     </section>
   );

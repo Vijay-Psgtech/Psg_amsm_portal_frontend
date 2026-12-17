@@ -14,11 +14,11 @@ import './biodata.css';
 const ROLES = [
   { key: 'mentor', title: 'Mentor', sub: 'PSG Tech alumni', icon: 'user', tone: 'tone-navy-gold' },
   { key: 'mentee', title: 'Mentee', sub: 'Pre-final year student', icon: 'cap', tone: 'tone-blue' },
-  { key: 'coordinator', title: 'Program team', sub: 'Head of Department, faculty coordinator or department tutor', icon: 'presentation', tone: 'tone-gold' },
+  { key: 'coordinator', title: 'Program team', sub: 'Head of Department, Program coordinator or department tutor', icon: 'presentation', tone: 'tone-gold' },
 ];
 
 const DUTIES = {
-  'Faculty coordinator':
+  'Program coordinator':
     'Coordinates mentor-mentee matching, reviews department-specific industry problems and follows sessions, assessment progress and attendance in the selected department.',
   'Department tutor':
     'Joins pod sessions with students in the selected department, encourages participation, checks attendance and follows up after sessions.',
