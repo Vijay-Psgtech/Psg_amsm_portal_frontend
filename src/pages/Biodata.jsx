@@ -476,7 +476,17 @@ export default function Biodata() {
     .map((section) => ({
         ...section,
         fields: section.fields.map((field) =>
-          field.name === 'programRole' && activeRole === 'coordinator' && editingProfile
+          editingProfile && (
+            field.name === 'email' ||
+            (field.name === 'studyDepartment' && activeRole === 'mentor') ||
+            (field.name === 'dept' && ['mentee', 'coordinator'].includes(activeRole))
+          )
+            ? {
+                ...field,
+                type: 'info',
+                text: (values) => values[field.name] || 'Not provided',
+              }
+            : field.name === 'programRole' && activeRole === 'coordinator' && editingProfile
             ? {
                 ...field,
                 type: 'info',
