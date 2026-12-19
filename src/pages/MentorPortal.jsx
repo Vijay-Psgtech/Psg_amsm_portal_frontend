@@ -41,6 +41,13 @@ const toLocalDateTimeInput = (value) => {
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
   return date.toISOString().slice(0, 16);
 };
+const formatRequestDate = (value) => {
+  if (!value) return 'Date unavailable';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? 'Date unavailable'
+    : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+};
 
 export default function MentorPortal() {
   const { pathname } = useLocation();
@@ -360,23 +367,17 @@ export default function MentorPortal() {
                 const p = request.mentee;
                 if (!p) return null;
                 return (
-                  <article key={request.id} className="mini-card request">
-                    <span className="avatar tone-blue" aria-hidden="true" style={{ width: 42, height: 42 }}>
-                      {initials(p.name)}
-                    </span>
-                    <div className="mini-card__body" style={{ flex: '1 1 150px', gap: 2 }}>
-                      <span className="row" style={{ '--gap': '6px' }}>
-                        <span className="mini-card__name" style={{ fontSize: 16 }}>{p.name}</span>
-                        {FRAMEWORKS[request.path] ? <FrameworkChip fw={request.path} /> : null}
-                      </span>
-                      <span className="muted" style={{ fontSize: 13 }}>{[p.dept, p.year].filter(Boolean).join(' · ')}</span>
-                      <span className="slate" style={{ fontSize: 13 }}>
-                        Problem: {request.problem?.title || (request.mentorSuggestion ? 'Mentor to suggest one' : 'Not selected')}
-                      </span>
-                      {request.note ? <span className="muted" style={{ fontSize: 13 }}>{request.note}</span> : null}
-                      <MenteeNeeds request={request} mentee={p} />
+                  <article key={request.id} className="request-card">
+                    <div className="request-card__identity">
+                      <span className="avatar tone-blue" aria-hidden="true">{initials(p.name)}</span>
+                      <div className="request-card__heading">
+                        <div className="request-card__name-row">
+                          <h3>{p.name}</h3>
+                          {FRAMEWORKS[request.path] ? <FrameworkChip fw={request.path} /> : null}
+                        </div>
+                      </div>
                     </div>
-                    <div className="row" style={{ '--gap': '6px' }}>
+                    <div className="request-card__actions">
                       <button
                         type="button"
                         className="btn btn--navy pill-btn"
@@ -390,6 +391,7 @@ export default function MentorPortal() {
                         Decline
                       </button>
                     </div>
+                    <MenteeNeeds request={request} mentee={p} />
                   </article>
                 );
               })}
@@ -788,7 +790,9 @@ export default function MentorPortal() {
 
 function MenteeNeeds({ request, mentee }) {
   const needs = [
+    ['Gender', mentee.gender || 'Not provided'],
     ['Department / year', [mentee.dept, mentee.year].filter(Boolean).join(' · ')],
+    ['Requested', formatRequestDate(request.createdAt)],
     ['Path', [request.path, FRAMEWORKS[request.path]?.name].filter(Boolean).join(' · ')],
     ['Guidance requested', mentee.help?.join(', ')],
     ['Industries of interest', mentee.industries?.join(', ')],
@@ -799,7 +803,7 @@ function MenteeNeeds({ request, mentee }) {
   ].filter(([, value]) => value);
 
   return (
-    <dl className="summary__list">
+    <dl className="summary__list request-card__details">
       {needs.map(([label, value]) => (
         <div key={label}><dt className="kicker">{label}</dt><dd>{value}</dd></div>
       ))}
