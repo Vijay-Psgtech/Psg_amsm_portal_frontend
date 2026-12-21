@@ -759,6 +759,116 @@ button.step {
   border: 2px solid var(--line-2);
 }
 
+.loader {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(224, 165, 38, 0.12), transparent 42%),
+    var(--bg-soft);
+}
+.loader__card {
+  width: min(100%, 390px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 38px 34px 32px;
+  border: 1px solid rgba(195, 206, 221, 0.7);
+  border-radius: var(--radius-xl);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.loader__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 34px;
+}
+.loader__brand-mark {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--navy);
+  color: var(--gold);
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 700;
+}
+.loader__brand-name {
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+.loader__spinner {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 21px;
+  border: 3px solid var(--line);
+  border-top-color: var(--gold-dark);
+  border-right-color: var(--navy);
+  border-radius: 50%;
+  animation: loader-spin 0.9s linear infinite;
+}
+.loader__title {
+  color: var(--navy);
+  font-family: var(--font-serif);
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.loader__message {
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.loader__progress {
+  width: 100%;
+  height: 3px;
+  margin-top: 28px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-soft);
+}
+.loader__progress > span {
+  width: 38%;
+  height: 100%;
+  display: block;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--gold-dark), var(--gold));
+  animation: loader-progress 1.8s ease-in-out infinite;
+}
+@keyframes loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes loader-progress {
+  0% {
+    transform: translateX(-110%);
+  }
+  60%,
+  100% {
+    transform: translateX(270%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loader__spinner,
+  .loader__progress > span {
+    animation: none;
+  }
+  .loader__spinner {
+    border-top-color: var(--gold-dark);
+    border-right-color: var(--navy);
+  }
+}
+
 @media (max-width: 640px) {
   .container {
     padding-inline: 20px;
