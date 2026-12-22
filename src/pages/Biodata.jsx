@@ -100,14 +100,14 @@ const FORMS = {
     {
       title: 'Your work — alumni mentor working in an organization (Form 2)',
       fields: [
-        { name: 'role', label: 'Current role', optional: true, placeholder: 'e.g. Engineering Manager' },
-        { name: 'org', label: 'Company / organization name', optional: true },
-        { name: 'orgAddress', label: 'Organization address', optional: true },
+        { name: 'role', label: 'Current role', placeholder: 'e.g. Engineering Manager' },
+        { name: 'org', label: 'Company / organization name', },
+        { name: 'orgAddress', label: 'Organization address', },
         {
           name: 'industry',
           label: 'Industry',
           type: 'select',
-          optional: true,
+
           options: PROFILE_INDUSTRIES,
           placeholder: 'Select your industry',
           hint: 'Mentors are grouped by industry, not by college department.',
@@ -116,24 +116,24 @@ const FORMS = {
           name: 'experience',
           label: 'Years of experience',
           type: 'select',
-          optional: true,
+
           options: ['Under 10 years', '10–15 years', '15–20 years', '20–25 years', '25+ years'],
           placeholder: 'Select',
         },
-        { name: 'expertise', label: 'Areas of expertise', optional: true, placeholder: 'e.g. Cloud platforms, data governance' },
-        { name: 'bio', label: 'Short bio', type: 'textarea', optional: true, rows: 4, counter: 500, maxLength: 500, wide: true, placeholder: 'Your career so far, in a few lines' },
+        { name: 'expertise', label: 'Areas of expertise', placeholder: 'e.g. Cloud platforms, data governance' },
+        { name: 'bio', label: 'Short bio', type: 'textarea', rows: 4, counter: 500, maxLength: 500, wide: true, placeholder: 'Your career so far, in a few lines' },
       ],
     },
     {
       title: 'Your work — alumni mentor who is an entrepreneur (Form 3)',
       fields: [
-        { name: 'enterpriseName', label: 'Company / enterprise name', optional: true },
-        { name: 'enterpriseAddress', label: 'Address', optional: true },
-        { name: 'yearEstablished', label: 'Year of establishment', type: 'text', optional: true, pattern: '[0-9]{4}', maxLength: 4, placeholder: 'e.g. 2020' },
-        { name: 'domain1', label: 'Domain strength 1', optional: true },
-        { name: 'domain2', label: 'Domain strength 2', optional: true },
-        { name: 'domain3', label: 'Domain strength 3', optional: true },
-        { name: 'entrepreneurBio', label: 'Short bio', type: 'textarea', optional: true, rows: 4, counter: 500, maxLength: 500, wide: true, placeholder: 'Your enterprise and entrepreneurial experience, in a few lines' },
+        { name: 'enterpriseName', label: 'Company / enterprise name' },
+        { name: 'enterpriseAddress', label: 'Address' },
+        { name: 'yearEstablished', label: 'Year of establishment', type: 'text', pattern: '[0-9]{4}', maxLength: 4, placeholder: 'e.g. 2020' },
+        { name: 'domain1', label: 'Domain strength 1' },
+        { name: 'domain2', label: 'Domain strength 2' },
+        { name: 'domain3', label: 'Domain strength 3' },
+        { name: 'entrepreneurBio', label: 'Short bio', type: 'textarea', rows: 4, counter: 500, maxLength: 500, wide: true, placeholder: 'Your enterprise and entrepreneurial experience, in a few lines' },
       ],
     },
     {
@@ -149,7 +149,7 @@ const FORMS = {
           name: 'tracks',
           label: 'Tracks you can guide',
           type: 'multichips',
-          optional: true,
+          required: true,
           wide: true,
           options: TRACKS.map((t) => ({ value: t, label: `${t} · ${TRACK_FRAMEWORK[t]}` })),
         },
@@ -474,29 +474,29 @@ export default function Biodata() {
     : v;
   const sections = sectionsForValidationMode(activeRole, editingProfile, effectiveValidationMode)
     .map((section) => ({
-        ...section,
-        fields: section.fields.map((field) =>
-          editingProfile && (
-            field.name === 'email' ||
-            (field.name === 'studyDepartment' && activeRole === 'mentor') ||
-            (field.name === 'dept' && ['mentee', 'coordinator'].includes(activeRole))
-          )
+      ...section,
+      fields: section.fields.map((field) =>
+        editingProfile && (
+          field.name === 'email' ||
+          (field.name === 'studyDepartment' && activeRole === 'mentor') ||
+          (field.name === 'dept' && ['mentee', 'coordinator'].includes(activeRole))
+        )
+          ? {
+            ...field,
+            type: 'info',
+            text: (values) => values[field.name] || 'Not provided',
+          }
+          : field.name === 'programRole' && activeRole === 'coordinator' && editingProfile
             ? {
-                ...field,
-                type: 'info',
-                text: (values) => values[field.name] || 'Not provided',
-              }
-            : field.name === 'programRole' && activeRole === 'coordinator' && editingProfile
-            ? {
-                ...field,
-                type: 'info',
-                text: (values) => `${values.programRole || 'Not provided'} · This role cannot be changed after profile creation.`,
-              }
+              ...field,
+              type: 'info',
+              text: (values) => `${values.programRole || 'Not provided'} · This role cannot be changed after profile creation.`,
+            }
             : field.name === 'resume' && editingProfile
               ? { ...field, required: false }
               : field
-        ),
-      }));
+      ),
+    }));
   const visibleSections = sections.map((section) => ({
     ...section,
     fields: section.fields.flatMap((field) => {
@@ -520,12 +520,12 @@ export default function Biodata() {
   }));
   const mentorSections = activeRole === 'mentor'
     ? [
-        ...visibleSections.slice(0, 1),
-        ...(effectiveValidationMode === 'updated'
-          ? [{ title: 'Mentor work form instructions', notice: MENTOR_WORK_NOTICE, fields: [] }]
-          : []),
-        ...visibleSections.slice(1),
-      ]
+      ...visibleSections.slice(0, 1),
+      ...(effectiveValidationMode === 'updated'
+        ? [{ title: 'Mentor work form instructions', notice: MENTOR_WORK_NOTICE, fields: [] }]
+        : []),
+      ...visibleSections.slice(1),
+    ]
     : visibleSections;
   const visibleFormSections = activeRole === 'mentor' ? mentorSections : visibleSections;
   const required = visibleFormSections.flatMap((s) => s.fields.filter((f) => f.required));
@@ -745,23 +745,23 @@ export default function Biodata() {
                   <span>Upload your resume once in the Resume section below.</span>
                 </div>
               ) : (
-              <section key={section.title} className="card stack" style={{ '--gap': '18px' }} aria-labelledby={`${activeRole}-s${i}`}>
-                <div className="numbered-title">
-                  <span className="numbered-title__n" aria-hidden="true">
-                    {i + 1}
-                  </span>
-                  <h2 id={`${activeRole}-s${i}`} className="title">
-                    {section.title}
-                  </h2>
-                </div>
-                <div className="bio-grid">
-                  {section.fields.map((field) => (
-                    <div key={field.name} className={field.wide ? 'bio-grid__wide' : undefined}>
-                      <FormField field={field} values={formValues} onChange={setField(field.name)} idPrefix={activeRole} currentResume={editingMentor ? user.resume : null} />
-                    </div>
-                  ))}
-                </div>
-              </section>
+                <section key={section.title} className="card stack" style={{ '--gap': '18px' }} aria-labelledby={`${activeRole}-s${i}`}>
+                  <div className="numbered-title">
+                    <span className="numbered-title__n" aria-hidden="true">
+                      {i + 1}
+                    </span>
+                    <h2 id={`${activeRole}-s${i}`} className="title">
+                      {section.title}
+                    </h2>
+                  </div>
+                  <div className="bio-grid">
+                    {section.fields.map((field) => (
+                      <div key={field.name} className={field.wide ? 'bio-grid__wide' : undefined}>
+                        <FormField field={field} values={formValues} onChange={setField(field.name)} idPrefix={activeRole} currentResume={editingMentor ? user.resume : null} />
+                      </div>
+                    ))}
+                  </div>
+                </section>
               )
             ))}
           </div>
