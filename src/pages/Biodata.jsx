@@ -32,8 +32,8 @@ const MENTOR_WORK_NOTICE = [
   'Alumni mentor who is working in an organization, kindly fill all the fields and upload your resume in Form 2.',
   'Alumni mentor who is an entrepreneur, kindly fill all the fields and upload your resume in Form 3.',
 ];
-const PSG_BATCHES = Array.from({ length: 9 }, (_, index) => {
-  const start = 1994 + index;
+const PSG_BATCHES = Array.from({ length: 15 }, (_, index) => {
+  const start = 1992 + index;
   return start === 2002 ? '2002-2004' : `${start}-${start + 4}`;
 });
 const mobileValid = (value) => String(value ?? '').trim() === '' || /^\d{10}$/.test(String(value ?? '').trim());
