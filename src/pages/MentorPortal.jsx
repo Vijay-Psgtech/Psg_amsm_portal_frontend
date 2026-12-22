@@ -105,6 +105,7 @@ export default function MentorPortal() {
   const [meetingUrl, setMeetingUrl] = useState('');
   const [attendance, setAttendance] = useState({});
   const [assessmentDrafts, setAssessmentDrafts] = useState({});
+  const [assessmentEditing, setAssessmentEditing] = useState({});
   const [activeConversation, setActiveConversation] = useState('');
   const messageRequestId = searchParams.get('requestId');
 
@@ -210,16 +211,41 @@ export default function MentorPortal() {
     () => cancelMentorSession(session, 'Cancelled by mentor'),
     `Session ${session} cancelled; your mentees were notified.`
   );
-  const saveAssessment = (request) => {
+  const saveAssessment = async (request) => {
     const draft = assessmentDrafts[request.id] || {
       rating: request.assessment?.rating || '',
       notes: request.assessment?.notes || '',
     };
     if (!draft.rating) return;
-    runAction(
+    const didSave = await runAction(
       () => saveMenteeAssessment(request.id, { rating: Number(draft.rating), notes: draft.notes || '' }),
       `Assessment saved for ${request.mentee?.name || 'mentee'}.`
     );
+    if (didSave) {
+      setAssessmentDrafts((drafts) => ({
+        ...drafts,
+        [request.id]: { rating: String(draft.rating), notes: draft.notes || '' },
+      }));
+      setAssessmentEditing((editing) => ({ ...editing, [request.id]: false }));
+    }
+  };
+  const editAssessment = (request) => {
+    setAssessmentDrafts((drafts) => ({
+      ...drafts,
+      [request.id]: {
+        rating: request.assessment?.rating ? String(request.assessment.rating) : '',
+        notes: request.assessment?.notes || '',
+      },
+    }));
+    setAssessmentEditing((editing) => ({ ...editing, [request.id]: true }));
+  };
+  const cancelAssessmentEdit = (requestId) => {
+    setAssessmentDrafts((drafts) => {
+      const nextDrafts = { ...drafts };
+      delete nextDrafts[requestId];
+      return nextDrafts;
+    });
+    setAssessmentEditing((editing) => ({ ...editing, [requestId]: false }));
   };
   const savePodFeedback = () => {
     if (!feedback.trim() || !lastHeld || saving) return;
@@ -245,7 +271,7 @@ export default function MentorPortal() {
       ) : (
       <main id="overview" className="container page-main mentor-page">
         {actionError ? <p className="status status--warn" role="alert">{actionError}</p> : null}
-        {saved ? <p className="status" role="status">{saved}</p> : null}
+        {saved ? <p className="status status--good" role="status">{saved}</p> : null}
         {view === 'overview' ? (
           <>
         <header className="mentor-welcome">
@@ -638,6 +664,8 @@ export default function MentorPortal() {
             const p = request.mentee;
             if (!p) return null;
             const f = FRAMEWORKS[request.path] || FRAMEWORKS.STAR;
+            const hasAssessment = Boolean(request.assessment?.rating);
+            const isEditingAssessment = !hasAssessment || assessmentEditing[request.id] === true;
             return (
               <article key={request.id} className="mentee-detail stack">
                 <div className="progress-row">
@@ -664,6 +692,7 @@ export default function MentorPortal() {
                       id={`rating-${request.id}`}
                       className="control"
                       value={assessmentDrafts[request.id]?.rating ?? request.assessment?.rating ?? ''}
+                      disabled={!isEditingAssessment || saving}
                       onChange={(event) => {
                         const current = assessmentDrafts[request.id] || {
                           rating: request.assessment?.rating || '',
@@ -677,13 +706,14 @@ export default function MentorPortal() {
                     </select>
                   </div>
                   <div className="field">
-                    <label className="field__label" htmlFor={`assessment-notes-${request.id}`}>Private mentor notes</label>
+                    <label className="field__label" htmlFor={`assessment-notes-${request.id}`}>Mentor follow-up notes</label>
                     <textarea
                       id={`assessment-notes-${request.id}`}
                       className="control"
                       rows={2}
                       maxLength={2000}
                       value={assessmentDrafts[request.id]?.notes ?? request.assessment?.notes ?? ''}
+                      disabled={!isEditingAssessment || saving}
                       onChange={(event) => {
                         const current = assessmentDrafts[request.id] || {
                           rating: request.assessment?.rating || '',
@@ -692,15 +722,40 @@ export default function MentorPortal() {
                         setAssessmentDrafts((drafts) => ({ ...drafts, [request.id]: { ...current, notes: event.target.value } }));
                       }}
                     />
+                    <span className="field__hint">Capture what went well or what to revisit next session. These notes are visible only to you as the mentor.</span>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn--navy btn--sm"
-                    disabled={saving || !(assessmentDrafts[request.id]?.rating ?? request.assessment?.rating)}
-                    onClick={() => saveAssessment(request)}
-                  >
-                    Save assessment
-                  </button>
+                  <div className="row" style={{ '--gap': '8px', justifyContent: 'flex-end' }}>
+                    {isEditingAssessment ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn--navy btn--sm"
+                          disabled={saving || !(assessmentDrafts[request.id]?.rating ?? request.assessment?.rating)}
+                          onClick={() => saveAssessment(request)}
+                        >
+                          {hasAssessment ? 'Save changes' : 'Save assessment'}
+                        </button>
+                        {hasAssessment ? (
+                          <button
+                            type="button"
+                            className="btn btn--quiet btn--sm"
+                            disabled={saving}
+                            onClick={() => cancelAssessmentEdit(request.id)}
+                          >
+                            Cancel
+                          </button>
+                        ) : null}
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn--outline btn--sm"
+                        onClick={() => editAssessment(request)}
+                      >
+                        Edit assessment
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {(request.assessmentHistory || []).length > 1 ? (
                   <p className="muted small">
