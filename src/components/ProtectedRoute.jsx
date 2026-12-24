@@ -7,6 +7,7 @@ const HOME_FOR_ROLE = {
   mentee: ROLE_HOME.student,
   coordinator: ROLE_HOME.coordinator,
   principal: ROLE_HOME.principal,
+  admin: ROLE_HOME.admin,
 };
 
 export default function ProtectedRoute({ role, children }) {
@@ -27,14 +28,14 @@ export default function ProtectedRoute({ role, children }) {
           <button type="button" className="btn btn--outline" onClick={refreshUser}>
             Try again
           </button>
-          <Link to="/login">Return to sign in</Link>
+          <Link to={role === 'admin' ? '/admin/login' : '/login'}>Return to sign in</Link>
         </div>
       </main>
     );
   }
   if (!isAuthenticated) {
-    const loginPath = role === 'principal'
-      ? '/principal/login'
+    const loginPath = ['principal', 'admin'].includes(role)
+      ? `/${role}/login`
       : role
         ? `/login?role=${role === 'mentee' ? 'student' : role}`
         : '/login';
