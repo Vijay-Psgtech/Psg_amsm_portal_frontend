@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { DEPARTMENTS, FRAMEWORKS, PROFILE_INDUSTRIES, TRACKS, TRACK_FRAMEWORK, frameworkOfTrack, guidanceForPaths } from '../data/taxonomy.js';
 import { initials, pct } from '../lib/format.js';
 import { getProfileValidationMode, registerProfile, updateProfile } from '../services/profileService.js';
+import { getPublicMasterOptions } from '../services/publicService.js';
 import usePageTitle from '../lib/usePageTitle.js';
 import './biodata.css';
 
@@ -425,6 +426,8 @@ export default function Biodata() {
   const [profileReady, setProfileReady] = useState(false);
   const [profileValidationMode, setProfileValidationMode] = useState(null);
   const [profileModeError, setProfileModeError] = useState('');
+  const [masterDataError, setMasterDataError] = useState('');
+  const [masterOptions, setMasterOptions] = useState({ departments: DEPARTMENTS, batches: PSG_BATCHES });
 
   const editingProfile = status === 'authenticated' && ['mentor', 'mentee', 'coordinator'].includes(user?.role);
   const editingMentor = editingProfile && user.role === 'mentor';
@@ -458,6 +461,22 @@ export default function Biodata() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    Promise.all([getPublicMasterOptions('departments'), getPublicMasterOptions('batches')])
+      .then(([departmentResult, batchResult]) => {
+        if (!active) return;
+        setMasterOptions({
+          departments: departmentResult.managed ? departmentResult.items.map((item) => item.name) : DEPARTMENTS,
+          batches: batchResult.managed ? batchResult.items.map((item) => item.name) : PSG_BATCHES,
+        });
+      })
+      .catch(() => {
+        if (active) setMasterDataError('Unable to load department and batch options. Existing choices are shown.');
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     if (editingProfile && user) {
       setRole(user.role);
       setValues((current) => ({
@@ -475,8 +494,13 @@ export default function Biodata() {
   const sections = sectionsForValidationMode(activeRole, editingProfile, effectiveValidationMode)
     .map((section) => ({
       ...section,
-      fields: section.fields.map((field) =>
-        editingProfile && (
+      fields: section.fields.map((originalField) => {
+        const field = originalField.name === 'studyDepartment' || originalField.name === 'dept'
+          ? { ...originalField, options: masterOptions.departments }
+          : originalField.name === 'batch'
+            ? { ...originalField, options: masterOptions.batches }
+            : originalField;
+        return editingProfile && (
           field.name === 'email' ||
           (field.name === 'studyDepartment' && activeRole === 'mentor') ||
           (field.name === 'dept' && ['mentee', 'coordinator'].includes(activeRole))
@@ -494,8 +518,8 @@ export default function Biodata() {
             }
             : field.name === 'resume' && editingProfile
               ? { ...field, required: false }
-              : field
-      ),
+              : field;
+      }),
     }));
   const visibleSections = sections.map((section) => ({
     ...section,
@@ -712,6 +736,7 @@ export default function Biodata() {
           </p>
         </div>
         {profileModeError ? <p className="status status--warn" role="alert">{profileModeError}</p> : null}
+        {masterDataError ? <p className="status status--warn" role="alert">{masterDataError}</p> : null}
         {!profileValidationMode && !profileModeError ? <p className="status" role="status">Loading profile validation mode…</p> : null}
         {profileValidationMode === 'legacy' ? (
           <p className="status status--info" role="status">The previous profile form and validation rules are active.</p>
