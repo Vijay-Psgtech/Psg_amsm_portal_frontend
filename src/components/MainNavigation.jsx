@@ -14,6 +14,7 @@ const PORTAL_LINKS = {
   mentor: { to: ROLE_HOME.mentor, label: 'Mentor portal', icon: 'user' },
   coordinator: { to: ROLE_HOME.coordinator, label: 'Coordinator dashboard', icon: 'presentation' },
   principal: { to: ROLE_HOME.principal, label: 'Principal portal', icon: 'userCheck' },
+  admin: { to: ROLE_HOME.admin, label: 'Admin portal', icon: 'presentation' },
 };
 
 export default function MainNavigation() {

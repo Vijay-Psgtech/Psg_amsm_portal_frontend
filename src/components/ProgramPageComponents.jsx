@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import Icon from './Icon.jsx';
 import { JOURNEY, PILLARS, PILLARS_NOTE } from '../data/content.js';
+import { useWebsiteContent } from '../context/WebsiteContentContext.jsx';
 
 const ABOUT_LINKS = [
   { to: '/#about', label: 'Vision & mission', key: 'about' },
@@ -68,6 +69,28 @@ export function ProgramJoinCta() {
           <Link to="/student/request" className="btn btn--gold btn--lg">Request a mentor</Link>
           <Link to="/profile?role=mentor" className="btn btn--outline-light btn--lg">Become a mentor</Link>
         </div>
+      </div>
+    </section>
+  );
+}
+
+export function ManagedProgramContent({ section }) {
+  const { items } = useWebsiteContent();
+  const managedItems = items.filter((item) => item.section === section);
+  if (!managedItems.length) return null;
+  return (
+    <section className="section section--soft" aria-label="Program updates">
+      <div className="container grid-auto" style={{ '--min': '260px', '--gap': '14px' }}>
+        {managedItems.map((item) => (
+          <article className="card stack" style={{ '--gap': '10px' }} key={item.id}>
+            {item.imageUrl ? <img src={item.imageUrl} alt="" style={{ width: '100%', maxHeight: 220, objectFit: 'cover', borderRadius: 12 }} /> : null}
+            <h2 className="h3">{item.title}</h2>
+            {item.body ? <p>{item.body}</p> : null}
+            {item.linkUrl ? (item.linkUrl.startsWith('/')
+              ? <Link className="text-link" to={item.linkUrl}>Learn more</Link>
+              : <a className="text-link" href={item.linkUrl} target="_blank" rel="noreferrer">Learn more</a>) : null}
+          </article>
+        ))}
       </div>
     </section>
   );
