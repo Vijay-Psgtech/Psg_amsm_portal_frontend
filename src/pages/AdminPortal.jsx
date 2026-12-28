@@ -50,6 +50,26 @@ const CONTENT_SECTIONS = [
 ];
 const EMPTY_CONTENT = { section: 'banner', title: '', body: '', imageUrl: '', linkUrl: '', order: 0, active: true };
 
+const ICON_PATHS = {
+  mentor: 'M12 3 2 8l10 5 10-5-10-5ZM6 10.5V16c3.5 3 8.5 3 12 0v-5.500M22 8v6',
+  mentee: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0',
+  pod: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7ZM2 20a7 7 0 0 1 14 0M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14a7 7 0 0 1 4 6',
+  department: 'M4 21V4h11v17M15 9h5v12M2 21h20M8 8h3M8 12h3M8 16h3',
+  batch: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5',
+  team: 'M3 8h18v12H3zM9 8V4h6v4M3 13h18',
+  approved: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12l3 3 5-6',
+  hold: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 9v6M14 9v6',
+  reports: 'M4 20V4M4 20h16M8 16v-5M13 16V7M18 16v-8',
+  content: 'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h8',
+};
+function Icon({ name }) {
+  return (
+    <span className="admin-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={ICON_PATHS[name]} /></svg>
+    </span>
+  );
+}
+
 const labelFor = (field) => field.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase());
 const displayValue = (value) => {
   if (value === null || value === undefined || value === '') return '—';
@@ -138,14 +158,14 @@ function AdminOverview({ onNavigate }) {
   useEffect(() => { refresh(); }, [refresh]);
 
   const metrics = [
-    ['totalMentors', 'Total mentors'],
-    ['totalMentees', 'Total mentees'],
-    ['totalPods', 'Total PODs'],
-    ['totalDepartments', 'Total departments'],
-    ['totalBatches', 'Total batches'],
-    ['totalProgramTeamMembers', 'Program team members'],
-    ['approvedMentors', 'Approved mentors'],
-    ['onHoldMentors', 'On-hold mentors'],
+    ['totalMentors', 'Total mentors', 'mentor'],
+    ['totalMentees', 'Total mentees', 'mentee'],
+    ['totalPods', 'Total PODs', 'pod'],
+    ['totalDepartments', 'Total departments', 'department'],
+    ['totalBatches', 'Total batches', 'batch'],
+    ['totalProgramTeamMembers', 'Program team members', 'team'],
+    ['approvedMentors', 'Approved mentors', 'approved'],
+    ['onHoldMentors', 'On-hold mentors', 'hold'],
   ];
   return (
     <div className="admin-stack">
@@ -161,25 +181,26 @@ function AdminOverview({ onNavigate }) {
       </header>
       {error ? <AdminMessage tone="error" onRetry={refresh}>{error}</AdminMessage> : null}
       {loading && !stats ? <p className="admin-state" role="status">Loading live program statistics…</p> : null}
-      {!loading && stats ? (
+      {stats ? (
         <div className="admin-stat-grid">
-          {metrics.map(([key, label]) => (
-            <article className="admin-stat" key={key}>
-              <span>{label}</span>
-              <strong>{stats[key]}</strong>
+          {metrics.map(([key, label, icon]) => (
+            <article className={`admin-stat admin-stat--${icon}`} key={key}>
+              <Icon name={icon} />
+              <span className="admin-stat__label">{label}</span>
+              <strong>{Number(stats[key] ?? 0).toLocaleString()}</strong>
             </article>
           ))}
         </div>
       ) : null}
       <div className="admin-shortcuts">
         <button type="button" className="admin-shortcut" onClick={() => onNavigate('reports')}>
-          <strong>Reports</strong><span>Search and export participant and POD lists.</span>
+          <Icon name="reports" /><strong>Reports</strong><span>Search and export participant and POD lists.</span>
         </button>
         <button type="button" className="admin-shortcut" onClick={() => onNavigate('content')}>
-          <strong>Website content</strong><span>Publish banners, program information and announcements.</span>
+          <Icon name="content" /><strong>Website content</strong><span>Publish banners, program information and announcements.</span>
         </button>
         <button type="button" className="admin-shortcut" onClick={() => onNavigate('departments')}>
-          <strong>Master data</strong><span>Manage departments and batches.</span>
+          <Icon name="department" /><strong>Master data</strong><span>Manage departments and batches.</span>
         </button>
       </div>
     </div>
@@ -305,15 +326,15 @@ function MasterManager({ type }) {
           </div>
         </div>
         {loading ? <p className="admin-state" role="status">Loading {title.toLowerCase()}…</p> : items.length ? (
-          <div className="table-wrap">
-            <table className="data-table">
+          <div className="table-wrap admin-table-wrap">
+            <table className="data-table admin-table">
               <thead><tr><th>Name</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
               <tbody>{items.map((item) => (
                 <tr key={item.id}>
-                  <th scope="row">{item.name}</th>
-                  <td><span className={`admin-status admin-status--${item.status}`}>{item.status}</span></td>
-                  <td>{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '—'}</td>
-                  <td><div className="row"><button type="button" className="text-link" onClick={() => beginEdit(item)}>Edit</button><button type="button" className="text-link admin-danger" onClick={() => remove(item)}>Delete</button></div></td>
+                  <th scope="row" data-label="Name">{item.name}</th>
+                  <td data-label="Status"><span className={`admin-status admin-status--${item.status}`}>{item.status}</span></td>
+                  <td data-label="Created">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '—'}</td>
+                  <td data-label="Actions"><div className="row"><button type="button" className="text-link" onClick={() => beginEdit(item)}>Edit</button><button type="button" className="text-link admin-danger" onClick={() => remove(item)}>Delete</button></div></td>
                 </tr>
               ))}</tbody>
             </table>
@@ -383,6 +404,9 @@ function Reports() {
   const selectReport = (nextType) => {
     setType(nextType);
     setPage(1);
+    setStatus('');
+    setDepartment('');
+    setBatch('');
     setSelected(null);
   };
   const selectDetail = async (id) => {
@@ -434,13 +458,13 @@ function Reports() {
         {error ? <AdminMessage tone="error">{error}</AdminMessage> : null}
         {detailError ? <AdminMessage tone="error">{detailError}</AdminMessage> : null}
         {loading ? <p className="admin-state" role="status">Loading live report data…</p> : items.length ? (
-          <div className="table-wrap">
-            <table className="data-table">
+          <div className="table-wrap admin-table-wrap">
+            <table className="data-table admin-table">
               <thead><tr>{REPORT_FIELDS[type].map((field) => <th key={field}>{labelFor(field)}</th>)}<th>Details</th></tr></thead>
               <tbody>{items.map((item) => (
                 <tr key={item.id}>
-                  {REPORT_FIELDS[type].map((field) => <td key={field}>{displayValue(item[field])}</td>)}
-                  <td><button type="button" className="text-link" onClick={() => selectDetail(item.id)}>View</button></td>
+                  {REPORT_FIELDS[type].map((field) => <td key={field} data-label={labelFor(field)}>{displayValue(item[field])}</td>)}
+                  <td data-label="Details"><button type="button" className="text-link" onClick={() => selectDetail(item.id)}>View</button></td>
                 </tr>
               ))}</tbody>
             </table>
@@ -584,17 +608,25 @@ function ContentManager({ onChanged }) {
           <label className="admin-filter"><span className="field__label">Section</span><select className="control" value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value)}><option value="">All sections</option>{CONTENT_SECTIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
         </div>
         {loading ? <p className="admin-state" role="status">Loading website content…</p> : visibleItems.length ? (
-          <div className="admin-content-list">
-            {visibleItems.map((item) => (
-              <article className="admin-content-item" key={item.id}>
-                <div className="admin-content-item__copy">
-                  <div className="row"><span className="admin-status">{labelFor(item.section)}</span><span className={`admin-status admin-status--${item.active ? 'active' : 'inactive'}`}>{item.active ? 'Published' : 'Hidden'}</span></div>
-                  <h3>{item.title}</h3><p>{item.body || 'No body content.'}</p>
-                  {item.imageUrl ? <small>Image: {item.imageUrl}</small> : null}
-                </div>
-                <div className="row"><button type="button" className="text-link" onClick={() => edit(item)}>Edit</button><button type="button" className="text-link admin-danger" onClick={() => remove(item)}>Delete</button></div>
-              </article>
-            ))}
+          <div className="table-wrap admin-table-wrap">
+            <table className="data-table admin-table admin-table--content">
+              <thead><tr><th>Title</th><th>Section</th><th>Status</th><th>Order</th><th>Actions</th></tr></thead>
+              <tbody>{visibleItems.map((item) => (
+                <tr key={item.id}>
+                  <th scope="row" data-label="Title">
+                    <div className="admin-content-copy">
+                      <span>{item.title}</span>
+                      <small>{item.body || 'No body content.'}</small>
+                      {item.imageUrl ? <small>Image: {item.imageUrl}</small> : null}
+                    </div>
+                  </th>
+                  <td data-label="Section">{CONTENT_SECTIONS.find(([id]) => id === item.section)?.[1] || labelFor(item.section)}</td>
+                  <td data-label="Status"><span className={`admin-status admin-status--${item.active ? 'active' : 'inactive'}`}>{item.active ? 'Published' : 'Hidden'}</span></td>
+                  <td data-label="Order">{item.order ?? 0}</td>
+                  <td data-label="Actions"><div className="row"><button type="button" className="text-link" onClick={() => edit(item)}>Edit</button><button type="button" className="text-link admin-danger" onClick={() => remove(item)}>Delete</button></div></td>
+                </tr>
+              ))}</tbody>
+            </table>
           </div>
         ) : <p className="empty">No content exists in this section yet.</p>}
       </section>
