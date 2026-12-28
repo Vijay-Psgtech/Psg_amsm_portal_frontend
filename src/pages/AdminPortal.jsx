@@ -26,6 +26,7 @@ const TABS = [
   ['reports', 'Reports'],
   ['content', 'Website content'],
 ];
+const TAB_ICONS = { overview: 'overview', departments: 'department', batches: 'batch', reports: 'reports', content: 'content' };
 const REPORTS = [
   ['mentors', 'Mentor list'],
   ['mentees', 'Mentee list'],
@@ -51,6 +52,7 @@ const CONTENT_SECTIONS = [
 const EMPTY_CONTENT = { section: 'banner', title: '', body: '', imageUrl: '', linkUrl: '', order: 0, active: true };
 
 const ICON_PATHS = {
+  overview: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   mentor: 'M12 3 2 8l10 5 10-5-10-5ZM6 10.5V16c3.5 3 8.5 3 12 0v-5.500M22 8v6',
   mentee: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0',
   pod: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7ZM2 20a7 7 0 0 1 14 0M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14a7 7 0 0 1 4 6',
@@ -101,40 +103,36 @@ export default function AdminPortal() {
 
   return (
     <>
-      <header className="portal-header">
-        <div className="container portal-header__inner admin-header">
-          <Brand />
-          <div className="admin-header__account">
-            <span>{user?.name || 'Administrator'} · Admin</span>
-            <button type="button" className="signout" onClick={signOut} disabled={signingOut}>
-              {signingOut ? 'Signing out…' : 'Sign out'}
-            </button>
-            {signOutError ? <span className="small" role="alert">{signOutError}</span> : null}
+      <div className="admin-shell">
+        <aside className="admin-sidebar">
+          <div className="admin-sidebar__brand"><Brand /></div>
+          <nav className="admin-nav" aria-label="Admin portal">
+            {TABS.map(([id, label]) => (
+              <button
+                type="button"
+                key={id}
+                className={`admin-nav__link${activeTab === id ? ' is-active' : ''}`}
+                aria-current={activeTab === id ? 'page' : undefined}
+                onClick={() => setActiveTab(id)}
+              >
+                <Icon name={TAB_ICONS[id]} />{label}
+              </button>
+            ))}
+          </nav>
+          <div className="admin-account">
+            <div className="admin-account__who"><strong>{user?.name || 'Administrator'}</strong><span>Admin</span></div>
+            <Link to="/">View website</Link>
+            <button type="button" onClick={signOut} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
+            {signOutError ? <span role="alert">{signOutError}</span> : null}
           </div>
-        </div>
-      </header>
-      <nav className="subnav" aria-label="Admin portal">
-        <div className="container subnav__inner admin-tabs">
-          {TABS.map(([id, label]) => (
-            <button
-              type="button"
-              key={id}
-              className={`subnav__link${activeTab === id ? ' is-active' : ''}`}
-              aria-current={activeTab === id ? 'page' : undefined}
-              onClick={() => setActiveTab(id)}
-            >
-              {label}
-            </button>
-          ))}
-          <Link className="subnav__link admin-site-link" to="/">View website</Link>
-        </div>
-      </nav>
-      <main className="container page-main admin-main">
-        {activeTab === 'overview' ? <AdminOverview onNavigate={setActiveTab} /> : null}
-        {['departments', 'batches'].includes(activeTab) ? <MasterManager key={activeTab} type={activeTab} /> : null}
-        {activeTab === 'reports' ? <Reports /> : null}
-        {activeTab === 'content' ? <ContentManager onChanged={refreshPublicContent} /> : null}
-      </main>
+        </aside>
+        <main className="admin-main">
+          {activeTab === 'overview' ? <AdminOverview onNavigate={setActiveTab} /> : null}
+          {['departments', 'batches'].includes(activeTab) ? <MasterManager key={activeTab} type={activeTab} /> : null}
+          {activeTab === 'reports' ? <Reports /> : null}
+          {activeTab === 'content' ? <ContentManager onChanged={refreshPublicContent} /> : null}
+        </main>
+      </div>
     </>
   );
 }
@@ -157,23 +155,26 @@ function AdminOverview({ onNavigate }) {
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
 
+  const count = (key) => Number(stats?.[key] ?? 0);
   const metrics = [
-    ['totalMentors', 'Total mentors', 'mentor'],
-    ['totalMentees', 'Total mentees', 'mentee'],
-    ['totalPods', 'Total PODs', 'pod'],
-    ['totalDepartments', 'Total departments', 'department'],
-    ['totalBatches', 'Total batches', 'batch'],
-    ['totalProgramTeamMembers', 'Program team members', 'team'],
-    ['approvedMentors', 'Approved mentors', 'approved'],
-    ['onHoldMentors', 'On-hold mentors', 'hold'],
+    ['totalMentors', 'Mentors', 'mentor'],
+    ['totalMentees', 'Mentees', 'mentee'],
+    ['totalPods', 'PODs', 'pod'],
+    ['totalProgramTeamMembers', 'Program team', 'team'],
+  ];
+  const approved = count('approvedMentors');
+  const onHold = count('onHoldMentors');
+  const approval = [
+    ['approved', 'Approved', approved],
+    ['hold', 'On hold', onHold],
+    ['other', 'Not yet approved or held', Math.max(0, count('totalMentors') - approved - onHold)],
   ];
   return (
     <div className="admin-stack">
       <header className="admin-page-heading">
         <div>
-          <p className="eyebrow">ADMINISTRATION</p>
-          <h1 className="h2">Program overview</h1>
-          <p className="sub">Live totals from the mentorship database.</p>
+          <h1>Program overview</h1>
+          <p>Live totals from the mentorship database.</p>
         </div>
         <button type="button" className="btn btn--outline" onClick={refresh} disabled={loading}>
           {loading ? 'Refreshing…' : 'Refresh'}
@@ -182,26 +183,49 @@ function AdminOverview({ onNavigate }) {
       {error ? <AdminMessage tone="error" onRetry={refresh}>{error}</AdminMessage> : null}
       {loading && !stats ? <p className="admin-state" role="status">Loading live program statistics…</p> : null}
       {stats ? (
-        <div className="admin-stat-grid">
-          {metrics.map(([key, label, icon]) => (
-            <article className={`admin-stat admin-stat--${icon}`} key={key}>
-              <Icon name={icon} />
-              <span className="admin-stat__label">{label}</span>
-              <strong>{Number(stats[key] ?? 0).toLocaleString()}</strong>
-            </article>
-          ))}
-        </div>
+        <>
+          <div className="admin-stat-grid">
+            {metrics.map(([key, label, icon]) => (
+              <article className={`admin-stat admin-stat--${icon}`} key={key}>
+                <Icon name={icon} />
+                <span className="admin-stat__label">{label}</span>
+                <strong>{count(key).toLocaleString()}</strong>
+              </article>
+            ))}
+          </div>
+          <div className="admin-split">
+            <section className="admin-card">
+              <h2>Mentor approval</h2>
+              <div className="admin-bar" aria-hidden="true">
+                {approval.map(([id, , value]) => value ? <span key={id} className={`is-${id}`} style={{ flexGrow: value }} /> : null)}
+              </div>
+              <ul className="admin-rows">
+                {approval.map(([id, label, value]) => (
+                  <li key={id}><span><i className={`is-${id}`} />{label}</span><strong>{value.toLocaleString()}</strong></li>
+                ))}
+              </ul>
+            </section>
+            <section className="admin-card">
+              <h2>Program setup</h2>
+              <ul className="admin-rows">
+                {[['departments', 'Departments', 'totalDepartments'], ['batches', 'Batches', 'totalBatches']].map(([id, label, key]) => (
+                  <li key={id}>
+                    <span>{label}<strong>{count(key).toLocaleString()}</strong></span>
+                    <button type="button" className="text-link" onClick={() => onNavigate(id)}>Manage {label.toLowerCase()}</button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        </>
       ) : null}
       <div className="admin-shortcuts">
-        <button type="button" className="admin-shortcut" onClick={() => onNavigate('reports')}>
-          <Icon name="reports" /><strong>Reports</strong><span>Search and export participant and POD lists.</span>
-        </button>
-        <button type="button" className="admin-shortcut" onClick={() => onNavigate('content')}>
-          <Icon name="content" /><strong>Website content</strong><span>Publish banners, program information and announcements.</span>
-        </button>
-        <button type="button" className="admin-shortcut" onClick={() => onNavigate('departments')}>
-          <Icon name="department" /><strong>Master data</strong><span>Manage departments and batches.</span>
-        </button>
+        {[['reports', 'reports', 'Reports', 'Search and export participant and POD lists.'],
+          ['content', 'content', 'Website content', 'Publish banners, program information and announcements.']].map(([id, icon, title, text]) => (
+          <button type="button" className="admin-shortcut" key={id} onClick={() => onNavigate(id)}>
+            <Icon name={icon} /><strong>{title}</strong><span>{text}</span>
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -289,7 +313,7 @@ function MasterManager({ type }) {
   return (
     <div className="admin-stack">
       <header className="admin-page-heading">
-        <div><p className="eyebrow">MASTER MANAGEMENT</p><h1 className="h2">{title}</h1></div>
+        <div><h1>{title}</h1></div>
       </header>
       <section className="dash-card admin-panel">
         <h2 className="title">{editing ? `Edit ${singular.toLowerCase()}` : `Add ${singular.toLowerCase()}`}</h2>
@@ -437,7 +461,7 @@ function Reports() {
   return (
     <div className="admin-stack">
       <header className="admin-page-heading">
-        <div><p className="eyebrow">REPORTS</p><h1 className="h2">Program reports</h1></div>
+        <div><h1>Program reports</h1></div>
       </header>
       <section className="dash-card admin-panel">
         <div className="admin-report-tabs" role="tablist" aria-label="Report type">
@@ -491,7 +515,7 @@ function DetailDialog({ item, onClose }) {
     <div className="admin-dialog-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-detail-title">
         <header className="admin-page-heading">
-          <div><p className="eyebrow">REPORT RECORD</p><h2 id="admin-detail-title" className="h3">{item.name || 'POD details'}</h2></div>
+          <div><h2 id="admin-detail-title" className="h3">{item.name || 'POD details'}</h2></div>
           <button type="button" className="btn btn--outline btn--sm" onClick={onClose}>Close</button>
         </header>
         <dl className="admin-detail-grid">
@@ -585,7 +609,7 @@ function ContentManager({ onChanged }) {
   return (
     <div className="admin-stack">
       <header className="admin-page-heading">
-        <div><p className="eyebrow">WEBSITE CONTENT</p><h1 className="h2">Manage public content</h1><p className="sub">Published entries appear on the public homepage. Inactive entries stay hidden.</p></div>
+        <div><h1>Manage public content</h1><p className="sub">Published entries appear on the public homepage. Inactive entries stay hidden.</p></div>
       </header>
       {error ? <AdminMessage tone="error">{error}</AdminMessage> : null}
       {notice ? <AdminMessage>{notice}</AdminMessage> : null}
