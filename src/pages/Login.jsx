@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Brand from '../components/Brand.jsx';
 import Icon from '../components/Icon.jsx';
@@ -37,6 +37,13 @@ const ROLES = {
     hint: 'Principal accounts are provisioned by the system administrator.',
     profile: 'principal',
   },
+  admin: {
+    label: 'Administrator',
+    idLabel: 'Admin email',
+    placeholder: 'Your provisioned admin email',
+    hint: 'Admin accounts are provisioned by the system administrator.',
+    profile: 'admin',
+  },
 };
 
 const WHO = [
@@ -46,14 +53,14 @@ const WHO = [
 ];
 
 export default function Login({ fixedRole }) {
-  usePageTitle(fixedRole === 'principal' ? 'Principal sign in' : 'Sign in');
+  usePageTitle(fixedRole ? `${ROLES[fixedRole]?.label || 'Account'} sign in` : 'Sign in');
 
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, user, status } = useAuth();
   const location = useLocation();
   const { search } = location;
   const requestedRole = new URLSearchParams(search).get('role');
-  const initialRole = fixedRole || (Object.hasOwn(ROLES, requestedRole) ? requestedRole : 'student');
+  const initialRole = fixedRole || (['student', 'mentor', 'coordinator'].includes(requestedRole) ? requestedRole : 'student');
   const [selectedRole, setSelectedRole] = useState(initialRole);
   const role = fixedRole || selectedRole;
   const [showPassword, setShowPassword] = useState(false);
@@ -63,6 +70,11 @@ export default function Login({ fixedRole }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const r = ROLES[role];
+  useEffect(() => {
+    if (fixedRole === 'admin' && status === 'authenticated' && user?.role === 'admin') {
+      navigate(ROLE_HOME.admin, { replace: true });
+    }
+  }, [fixedRole, navigate, status, user]);
   const pickRole = (next) => {
     setSelectedRole(next);
     setIdentifier('');
@@ -105,8 +117,8 @@ export default function Login({ fixedRole }) {
               Mentor – Mentee program at PSG Tech
             </h2>
             <p className="auth-intro__text">
-              {fixedRole === 'principal'
-                ? 'Secure sign-in for principal mentor-profile review.'
+              {fixedRole
+                ? `Secure sign-in for the ${ROLES[fixedRole]?.label.toLowerCase() || 'account'} portal.`
                 : 'One sign-in for students, alumni mentors and the program team.'}
             </p>
             <ul className="list-reset stack" style={{ '--gap': '14px' }}>
@@ -127,9 +139,9 @@ export default function Login({ fixedRole }) {
           <section className="auth-form" aria-labelledby="signin-title">
             <div className="stack" style={{ '--gap': '4px' }}>
               <h1 id="signin-title" className="auth-form__title">
-                {fixedRole === 'principal' ? 'Principal sign in' : 'Sign in'}
+                {fixedRole ? `${ROLES[fixedRole]?.label || 'Account'} sign in` : 'Sign in'}
               </h1>
-              <p className="slate">{fixedRole === 'principal' ? 'Use the principal credentials provided by your administrator.' : 'Choose who you are, then sign in.'}</p>
+              <p className="slate">{fixedRole ? `Use the ${ROLES[fixedRole]?.label.toLowerCase() || 'account'} credentials provided by your administrator.` : 'Choose who you are, then sign in.'}</p>
             </div>
             {location.state?.passwordResetMessage ? (
               <p role="status" className="status status--good">
@@ -144,7 +156,7 @@ export default function Login({ fixedRole }) {
                 value={role}
                 onChange={pickRole}
                 options={Object.entries(ROLES)
-                  .filter(([value]) => value !== 'principal')
+                  .filter(([value]) => ['student', 'mentor', 'coordinator'].includes(value))
                   .map(([value, x]) => ({ value, label: x.label }))}
               />
             ) : null}
@@ -239,6 +251,9 @@ export default function Login({ fixedRole }) {
                 </Link>
                 <Link to="/principal/login" className="text-link" style={{ alignSelf: 'center' }}>
                   Principal reviewer sign in
+                </Link>
+                <Link to="/admin/login" className="text-link" style={{ alignSelf: 'center' }}>
+                  Administrator sign in
                 </Link>
               </>
             ) : null}

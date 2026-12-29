@@ -1,0 +1,19 @@
+.site-announcements {
+  border-top: 1px solid var(--line);
+  background: var(--bg-soft);
+}
+.site-announcements__inner {
+  display: grid;
+  gap: 6px;
+  padding-block: 10px;
+  color: var(--navy);
+  font-size: 14px;
+}
+.site-announcements__inner p {
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .site-announcements__inner {
+    font-size: 12px;
+  }
+}

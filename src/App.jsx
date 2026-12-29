@@ -18,6 +18,7 @@ const StudentPortal = lazy(() => import('./pages/StudentPortal.jsx'));
 const MentorPortal = lazy(() => import('./pages/MentorPortal.jsx'));
 const PrincipalPortal = lazy(() => import('./pages/PrincipalPortal.jsx'));
 const MentorResumeSubmission = lazy(() => import('./pages/MentorResumeSubmission.jsx'));
+const AdminPortal = lazy(() => import('./pages/AdminPortal.jsx'));
 
 export default function App() {
   useAutoLogout(); // Automatically logs out the user after a period of inactivity
@@ -50,6 +51,7 @@ export default function App() {
           <Route path="/dashboard" element={<ProtectedRoute role="coordinator"><Dashboard /></ProtectedRoute>} />
           <Route path="/login" element={<Login />} />
           <Route path="/principal/login" element={<Login fixedRole="principal" />} />
+          <Route path="/admin/login" element={<Login fixedRole="admin" />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/verify-otp" element={<VerifyOtp />} />
           <Route path="/reset-password" element={<ResetPassword />} />
@@ -58,6 +60,7 @@ export default function App() {
           <Route path="/student/*" element={<ProtectedRoute role="mentee"><StudentPortal /></ProtectedRoute>} />
           <Route path="/mentor/*" element={<ProtectedRoute role="mentor"><MentorPortal /></ProtectedRoute>} />
           <Route path="/principal" element={<ProtectedRoute role="principal"><PrincipalPortal /></ProtectedRoute>} />
+          <Route path="/admin/*" element={<ProtectedRoute role="admin"><AdminPortal /></ProtectedRoute>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

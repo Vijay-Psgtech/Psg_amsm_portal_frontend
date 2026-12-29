@@ -2,6 +2,7 @@ import SiteHeader from '../components/SiteHeader.jsx';
 import SiteFooter from '../components/SiteFooter.jsx';
 import {
   AboutNavigation,
+  ManagedProgramContent,
   JourneyContent,
   ProgramJoinCta,
   ProgramPager,
@@ -16,6 +17,7 @@ export default function Journey() {
     <>
       <SiteHeader />
       <AboutNavigation active="journey" />
+      <ManagedProgramContent section="journey" />
       <main>
         <section className="section program-about-page" aria-labelledby="journey-title">
           <div className="container stack" style={{ '--gap': '24px' }}>

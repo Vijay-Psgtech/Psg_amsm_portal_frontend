@@ -6,6 +6,7 @@ import Icon from '../components/Icon.jsx';
 import { HERO_IMAGE, HERO_IMAGE_ALT, ROLE_HOME } from '../config.js';
 import { JOURNEY, MISSION, ORIGIN, ORIGIN_STEPS, VISION } from '../data/content.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useWebsiteContent } from '../context/WebsiteContentContext.jsx';
 import { getImpactStats } from '../services/impactService.js';
 import { getMentorDashboard } from '../services/mentorService.js';
 import usePageTitle from '../lib/usePageTitle.js';
@@ -45,17 +46,23 @@ const ABOUT_CARDS = [
 
 export default function Home() {
   const { user, status } = useAuth();
+  const { items: contentItems, status: contentStatus } = useWebsiteContent();
   const signedIn = status === 'authenticated';
   const isMentor = signedIn && user?.role === 'mentor';
+  const banners = contentItems.filter((item) => item.section === 'banner');
+  const programItems = contentItems.filter((item) => ['program', 'other'].includes(item.section));
   usePageTitle(isMentor ? 'Mentor home' : undefined);
 
   return (
     <>
       <SiteHeader />
       <main>
-        {isMentor ? <MentorHome user={user} /> : <Hero user={signedIn ? user : null} status={status} />}
+        {isMentor ? <MentorHome user={user} /> : <Hero user={signedIn ? user : null} status={status} banner={banners[0]} />}
+        {banners.length > 1 ? <PublicContentSection items={banners.slice(1)} title="More from the program" /> : null}
         {!signedIn && status === 'unauthenticated' ? <ImpactStrip /> : null}
-        <VisionMission />
+        <VisionMission items={contentItems.filter((item) => item.section === 'about')} />
+        {programItems.length ? <PublicContentSection items={programItems} title="Program information" /> : null}
+        {contentStatus === 'error' ? <p className="container muted small" role="status">Some public updates could not be loaded. Please refresh to try again.</p> : null}
         {signedIn && <AboutCards />}
         {!signedIn && status === 'unauthenticated' ? (
           <>
@@ -73,9 +80,10 @@ const PORTAL_INFO = {
   mentee: { label: 'Student portal', path: ROLE_HOME.student },
   coordinator: { label: 'Coordinator dashboard', path: ROLE_HOME.coordinator },
   principal: { label: 'Principal portal', path: ROLE_HOME.principal },
+  admin: { label: 'Admin dashboard', path: ROLE_HOME.admin },
 };
 
-function Hero({ user, status }) {
+function Hero({ user, status, banner }) {
   const name = user?.profile?.name || user?.name || 'there';
   const portal = user ? PORTAL_INFO[user.role] : null;
 
@@ -87,12 +95,12 @@ function Hero({ user, status }) {
             {user ? 'YOUR PROGRAM SPACE' : 'From classroom learning to industry readiness'}
           </p>
           <h1 id="hero-title" className="h1">
-            {user ? `Welcome back, ${name}` : 'Mentor – Mentee program at PSG Tech'}
+            {user ? `Welcome back, ${name}` : banner?.title || 'Mentor – Mentee program at PSG Tech'}
           </h1>
           <p className="lead">
             {user
               ? 'Your account is ready. Continue to your portal to view your program activity and updates.'
-              : 'An alumni-led bridge between academia and industry. PSG Tech alumni mentor pre-final year students in small pods, helping them understand what industry expects and plan their early careers.'}
+              : banner?.body || 'An alumni-led bridge between academia and industry. PSG Tech alumni mentor pre-final year students in small pods, helping them understand what industry expects and plan their early careers.'}
           </p>
           {user && portal ? (
             <div className="row home-hero__actions">
@@ -106,7 +114,11 @@ function Hero({ user, status }) {
                 <Link to="/student/request" className="btn btn--gold btn--lg">
                   Request a mentor <Icon name="arrowRight" size={20} strokeWidth={2.2} />
                 </Link>
-                <Link to="/profile?role=mentor" className="btn btn--outline btn--lg">Become a mentor</Link>
+                {banner?.linkUrl
+                    ? (banner.linkUrl.startsWith('/')
+                      ? <Link to={banner.linkUrl} className="btn btn--outline btn--lg">Learn more</Link>
+                      : <a href={banner.linkUrl} className="btn btn--outline btn--lg" target="_blank" rel="noreferrer">Explore</a>)
+                  : <Link to="/profile?role=mentor" className="btn btn--outline btn--lg">Become a mentor</Link>}
               </div>
               <p className="muted">Four digital sessions over three months · One mentor · Five students · One tutor</p>
             </>
@@ -117,7 +129,7 @@ function Hero({ user, status }) {
           )}
         </div>
         <div className="home-hero__media">
-          <img className="home-hero__img" src={HERO_IMAGE} alt={HERO_IMAGE_ALT} width="1252" height="704" />
+          <img className="home-hero__img" src={banner?.imageUrl || HERO_IMAGE} alt={HERO_IMAGE_ALT} width="1252" height="704" />
           <div className="home-hero__badge">
             <span className="icon-circle tone-gold"><Icon name="users" size={22} /></span>
             <span className="stack" style={{ '--gap': '2px' }}>
@@ -301,7 +313,11 @@ function ImpactStrip() {
   );
 }
 
-function VisionMission() {
+function VisionMission({ items }) {
+  const aboutItems = items.length ? items : [
+    { id: 'vision', title: 'Our vision', body: VISION },
+    { id: 'mission', title: 'Our mission', body: MISSION },
+  ];
   return (
     <section id="about" className="section section--soft home-about" aria-labelledby="about-title">
       <div className="container stack" style={{ '--gap': '20px' }}>
@@ -311,14 +327,12 @@ function VisionMission() {
           <p className="sub">A shared vision, made practical through alumni guidance and real-world experience.</p>
         </header>
         <div className="home-about__grid">
-          <details className="home-disclosure home-disclosure--dark" open>
-            <summary><Icon name="eye" size={22} /> Our vision</summary>
-            <p>{VISION}</p>
-          </details>
-          <details className="home-disclosure" open>
-            <summary><Icon name="target" size={22} /> Our mission</summary>
-            <p>{MISSION}</p>
-          </details>
+          {aboutItems.map((item, index) => (
+            <details className={`home-disclosure${index === 0 ? ' home-disclosure--dark' : ''}`} key={item.id} open>
+              <summary><Icon name={index === 0 ? 'eye' : 'target'} size={22} /> {item.title}</summary>
+              <p>{item.body}</p>
+            </details>
+          ))}
         </div>
         <details className="home-story" open>
           <summary>Where it all started</summary>
@@ -327,6 +341,28 @@ function VisionMission() {
             {ORIGIN_STEPS.map((step) => <li key={step}>{step}</li>)}
           </ol>
         </details>
+      </div>
+    </section>
+  );
+}
+
+function PublicContentSection({ items, title }) {
+  return (
+    <section className="section section--soft" aria-label={title}>
+      <div className="container stack" style={{ '--gap': '18px' }}>
+        <h2 className="h2">{title}</h2>
+        <div className="grid-auto" style={{ '--min': '260px', '--gap': '16px' }}>
+          {items.map((item) => (
+            <article className="card stack" style={{ '--gap': '10px' }} key={item.id}>
+              {item.imageUrl ? <img src={item.imageUrl} alt="" style={{ width: '100%', maxHeight: 220, objectFit: 'cover', borderRadius: 12 }} /> : null}
+              <h3 className="h3">{item.title}</h3>
+              {item.body ? <p>{item.body}</p> : null}
+              {item.linkUrl ? (item.linkUrl.startsWith('/')
+                ? <Link className="text-link" to={item.linkUrl}>Learn more <Icon name="arrowRight" size={17} /></Link>
+                : <a className="text-link" href={item.linkUrl} target="_blank" rel="noreferrer">Learn more <Icon name="arrowRight" size={17} /></a>) : null}
+            </article>
+          ))}
+        </div>
       </div>
     </section>
   );

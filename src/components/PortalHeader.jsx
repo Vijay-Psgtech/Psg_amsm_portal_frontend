@@ -27,6 +27,7 @@ export default function PortalHeader({ user, tabs, view, showSampleLabel = SHOW_
     mentee: 'Student',
     coordinator: 'Program coordinator',
     principal: 'Principal reviewer',
+    admin: 'Administrator',
   }[authUser?.role] || user.role);
   const signOut = async () => {
     setSigningOut(true);

@@ -36,7 +36,15 @@ Profiles are stored with their role-specific details; passwords are bcrypt-hashe
 
 The app's `AuthProvider` loads and owns the current user/profile and exposes login, logout, and refresh actions through `useAuth()`. It also shares the student dashboard, its loading/error state, and mentor-request actions through the same React Context. Components use context and services rather than making authentication requests directly; request handling lives in `src/services/`.
 
-Password recovery is available from the sign-in page for student, mentor, coordinator, and principal accounts. The API emails a hashed-at-rest 6-digit code (5-minute expiry, 60-second resend cooldown), limits verification attempts, then grants a short-lived single-use reset authorization. Configure the SMTP values in `server/.env` from `server/.env.example`; recovery does not reveal whether an email belongs to an account.
+## Admin portal
+
+Configure `ADMIN_NAME`, `ADMIN_EMAIL`, and a unique `ADMIN_PASSWORD` (at least 12 characters) in `server/.env`, then provision an account with `npm run create:admin` from `server/`. Admin accounts cannot be publicly registered; sign in at `/admin/login`. Seed the existing department and PSG Tech batch choices with `npm run seed:masters` before administering master data. The seed script inserts only missing values and preserves existing statuses.
+
+The protected `/admin` portal reads its dashboard and participant/POD reports from MongoDB. It includes paginated, searchable mentor, mentee, POD, and program-team reports with individual details and `.xlsx` / PDF exports; department and batch CRUD; and website content publishing. Active homepage banners, About Us entries, program information, and announcements are rendered on the public homepage. Content assigned to the pillars, frameworks, and journey sections appears on its corresponding program page. Inactive content is hidden from public views. Registration forms use active department and batch masters, while existing coordinator accounts retain access if their department is later renamed or deactivated.
+
+`WebsiteContentProvider` loads published website content once through React Context, alongside the existing authentication context. Admin APIs require the shared HTTP-only session cookie and the `admin` role.
+
+Password recovery is available from the sign-in page for student, mentor, coordinator, principal, and admin accounts. The API emails a hashed-at-rest 6-digit code (5-minute expiry, 60-second resend cooldown), limits verification attempts, then grants a short-lived single-use reset authorization. Configure the SMTP values in `server/.env` from `server/.env.example`; recovery does not reveal whether an email belongs to an account.
 
 Password recovery API:
 
@@ -54,6 +62,8 @@ Password recovery API:
 | `/journey` | Mentorship journey | Four session plans, phases, and outcomes |
 | `/dashboard` | Program coordinator dashboard | Selected department's mentee profiles, requests, progress, sessions, attendance, assessments, and problem workflow |
 | `/login` | Sign in | Password sign-in for students, alumni mentors and program coordinators |
+| `/admin/login` | Admin sign in | Sign-in page restricted to provisioned admin accounts |
+| `/admin` | Admin portal | Live dashboard, departments/batches, reports and website content management |
 | `/forgot-password` | Forgot password | Request an email verification code |
 | `/verify-otp` | Verify reset code | Verify the emailed code before continuing |
 | `/reset-password` | Reset password | Set a new password after verification |

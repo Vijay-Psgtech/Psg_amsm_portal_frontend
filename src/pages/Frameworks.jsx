@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import SiteHeader from '../components/SiteHeader.jsx';
 import SiteFooter from '../components/SiteFooter.jsx';
 import Icon from '../components/Icon.jsx';
-import { AboutNavigation, ProgramPager } from '../components/ProgramPageComponents.jsx';
+import { AboutNavigation, ManagedProgramContent, ProgramPager } from '../components/ProgramPageComponents.jsx';
 import { FRAMEWORKS, FRAMEWORK_KEYS, RHYTHM } from '../data/taxonomy.js';
 import { GUIDES } from '../data/frameworks.js';
 import usePageTitle from '../lib/usePageTitle.js';
@@ -23,6 +23,7 @@ export default function Frameworks() {
     <>
       <SiteHeader />
       <AboutNavigation active="frameworks" />
+      <ManagedProgramContent section="frameworks" />
       <main>
         <section className="section section--soft fw-intro" aria-labelledby="fw-title">
           <div className="container stack" style={{ '--gap': '26px' }}>

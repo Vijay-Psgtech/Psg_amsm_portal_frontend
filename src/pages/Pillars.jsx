@@ -2,6 +2,7 @@ import SiteHeader from '../components/SiteHeader.jsx';
 import SiteFooter from '../components/SiteFooter.jsx';
 import {
   AboutNavigation,
+  ManagedProgramContent,
   PillarsContent,
   ProgramJoinCta,
   ProgramPager,
@@ -16,6 +17,7 @@ export default function Pillars() {
     <>
       <SiteHeader />
       <AboutNavigation active="pillars" />
+      <ManagedProgramContent section="pillars" />
       <main>
         <section className="section program-about-page" aria-labelledby="pillars-title">
           <div className="container stack" style={{ '--gap': '24px' }}>
