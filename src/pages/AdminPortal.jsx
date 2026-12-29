@@ -105,7 +105,7 @@ export default function AdminPortal() {
     <>
       <div className="admin-shell">
         <aside className="admin-sidebar">
-          <div className="admin-sidebar__brand"><Brand /></div>
+          <div className="admin-sidebar__brand"><Brand /><span className="admin-sidebar__brand-text">Admin Portal</span></div>
           <nav className="admin-nav" aria-label="Admin portal">
             {TABS.map(([id, label]) => (
               <button

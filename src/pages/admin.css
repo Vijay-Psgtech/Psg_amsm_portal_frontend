@@ -16,7 +16,16 @@
   background: #fff;
   border-right: 1px solid var(--line);
 }
-.admin-sidebar__brand { padding-inline: 8px; }
+.admin-sidebar__brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding-inline: 8px;
+}
+.admin-sidebar__brand > .brand { flex: none; min-height: 0; }
+.admin-sidebar__brand .brand__name { display: none; }
+.admin-sidebar__brand-text { min-width: 0; color: var(--navy); font-size: 16px; font-weight: 700; line-height: 1.2; }
 .admin-nav { display: grid; gap: 4px; }
 .admin-nav__link {
   display: flex;
@@ -406,7 +415,7 @@
 
 /* No sideways scrollbar in the sidebar */
 .admin-sidebar { overflow-x: hidden; }
-.admin-sidebar__brand { min-width: 0; max-width: 100%; overflow: hidden; }
+.admin-sidebar__brand { max-width: 100%; overflow: hidden; }
 @media (max-width: 900px) {
   .admin-sidebar { overflow: visible; }
 }
