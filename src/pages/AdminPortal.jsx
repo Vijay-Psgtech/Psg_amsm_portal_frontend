@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Brand from '../components/Brand.jsx';
 import { TextField } from '../components/Field.jsx';
+import UiIcon from '../components/Icon.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useWebsiteContent } from '../context/WebsiteContentContext.jsx';
 import usePageTitle from '../lib/usePageTitle.js';
@@ -125,10 +126,23 @@ export default function AdminPortal() {
             ))}
           </nav>
           <div className="admin-account">
-            <div className="admin-account__who"><strong>{user?.name || 'Administrator'}</strong><span>Admin</span></div>
-            <Link to="/">View website</Link>
-            <button type="button" onClick={signOut} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
-            {signOutError ? <span role="alert">{signOutError}</span> : null}
+            <div className="admin-account__profile">
+              <span className="admin-account__avatar" aria-hidden="true"><UiIcon name="user" size={20} /></span>
+              <div className="admin-account__who">
+                <strong title={user?.name || 'Administrator'}>{user?.name || 'Administrator'}</strong>
+                <span className="admin-account__role">Administrator</span>
+              </div>
+            </div>
+            <Link className="admin-account__action" to="/">
+              <UiIcon name="home" size={18} />
+              <span>View website</span>
+              <UiIcon className="admin-account__trailing-icon" name="arrowRight" size={16} />
+            </Link>
+            <button className="admin-account__action admin-account__action--signout" type="button" onClick={signOut} disabled={signingOut}>
+              <UiIcon name="logOut" size={18} />
+              <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
+            </button>
+            {signOutError ? <span className="admin-account__error" role="alert">{signOutError}</span> : null}
           </div>
         </aside>
         <main className="admin-main">
