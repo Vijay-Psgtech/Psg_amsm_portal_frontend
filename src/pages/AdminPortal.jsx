@@ -24,7 +24,7 @@ const TABS = [
   ['departments', 'Departments'],
   ['batches', 'Batches'],
   ['reports', 'Reports'],
-  ['content', 'Website content'],
+  // ['content', 'Website content'],
 ];
 const TAB_ICONS = { overview: 'overview', departments: 'department', batches: 'batch', reports: 'reports', content: 'content' };
 const REPORTS = [
@@ -476,7 +476,7 @@ function Reports() {
           {type === 'mentors' ? <label className="field"><span className="field__label">Mentor status</span><select className="control" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}><option value="">All statuses</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="on_hold">On hold</option></select></label> : null}
           <div className="admin-export-actions">
             <button type="button" className="btn btn--outline" onClick={() => exportAs('xlsx')} disabled={Boolean(exporting)}>{exporting === 'xlsx' ? 'Preparing…' : 'Export Excel (.xlsx)'}</button>
-            <button type="button" className="btn btn--outline" onClick={() => exportAs('pdf')} disabled={Boolean(exporting)}>{exporting === 'pdf' ? 'Preparing…' : 'Export PDF'}</button>
+            {/* <button type="button" className="btn btn--outline" onClick={() => exportAs('pdf')} disabled={Boolean(exporting)}>{exporting === 'pdf' ? 'Preparing…' : 'Export PDF'}</button> */}
           </div>
         </div>
         {error ? <AdminMessage tone="error">{error}</AdminMessage> : null}
