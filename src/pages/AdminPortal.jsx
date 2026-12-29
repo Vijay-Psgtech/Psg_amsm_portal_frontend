@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Brand from '../components/Brand.jsx';
+import { TextField } from '../components/Field.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useWebsiteContent } from '../context/WebsiteContentContext.jsx';
 import usePageTitle from '../lib/usePageTitle.js';
@@ -14,6 +15,8 @@ import {
   getAdminReportRecord,
   listAdminMasters,
   listWebsiteContent,
+  updateAdminPassword,
+  updateAdminProfile,
   saveAdminMaster,
   saveWebsiteContent,
 } from '../services/adminService.js';
@@ -24,9 +27,10 @@ const TABS = [
   ['departments', 'Departments'],
   ['batches', 'Batches'],
   ['reports', 'Reports'],
+  ['profile', 'Profile'],
   // ['content', 'Website content'],
 ];
-const TAB_ICONS = { overview: 'overview', departments: 'department', batches: 'batch', reports: 'reports', content: 'content' };
+const TAB_ICONS = { overview: 'overview', departments: 'department', batches: 'batch', reports: 'reports', profile: 'profile', content: 'content' };
 const REPORTS = [
   ['mentors', 'Mentor list'],
   ['mentees', 'Mentee list'],
@@ -59,6 +63,7 @@ const ICON_PATHS = {
   department: 'M4 21V4h11v17M15 9h5v12M2 21h20M8 8h3M8 12h3M8 16h3',
   batch: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5',
   team: 'M3 8h18v12H3zM9 8V4h6v4M3 13h18',
+  profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0',
   approved: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12l3 3 5-6',
   hold: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 9v6M14 9v6',
   reports: 'M4 20V4M4 20h16M8 16v-5M13 16V7M18 16v-8',
@@ -82,7 +87,7 @@ const displayValue = (value) => {
 export default function AdminPortal() {
   usePageTitle('Admin portal');
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user, logout, replaceUser } = useAuth();
   const { refresh: refreshPublicContent } = useWebsiteContent();
   const [activeTab, setActiveTab] = useState('overview');
   const [signingOut, setSigningOut] = useState(false);
@@ -130,10 +135,106 @@ export default function AdminPortal() {
           {activeTab === 'overview' ? <AdminOverview onNavigate={setActiveTab} /> : null}
           {['departments', 'batches'].includes(activeTab) ? <MasterManager key={activeTab} type={activeTab} /> : null}
           {activeTab === 'reports' ? <Reports /> : null}
+          {activeTab === 'profile' ? <AdminProfile user={user} onUserUpdated={replaceUser} /> : null}
           {activeTab === 'content' ? <ContentManager onChanged={refreshPublicContent} /> : null}
         </main>
       </div>
     </>
+  );
+}
+
+function AdminProfile({ user, onUserUpdated }) {
+  const [name, setName] = useState(user?.name || '');
+  const [email, setEmail] = useState(user?.email || '');
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileNotice, setProfileNotice] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordNotice, setPasswordNotice] = useState('');
+
+  useEffect(() => {
+    setName(user?.name || '');
+    setEmail(user?.email || '');
+  }, [user]);
+
+  const saveProfile = async (event) => {
+    event.preventDefault();
+    setProfileSaving(true);
+    setProfileError('');
+    setProfileNotice('');
+    try {
+      const updatedUser = await updateAdminProfile({ name, email });
+      onUserUpdated(updatedUser);
+      setProfileNotice('Profile updated.');
+    } catch (requestError) {
+      setProfileError(requestError.message || 'Unable to update your profile.');
+    } finally {
+      setProfileSaving(false);
+    }
+  };
+
+  const savePassword = async (event) => {
+    event.preventDefault();
+    setPasswordSaving(true);
+    setPasswordError('');
+    setPasswordNotice('');
+    try {
+      await updateAdminPassword({ currentPassword, newPassword, confirmPassword });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordNotice('Password updated.');
+    } catch (requestError) {
+      setPasswordError(requestError.message || 'Unable to update your password.');
+    } finally {
+      setPasswordSaving(false);
+    }
+  };
+
+  return (
+    <div className="admin-stack">
+      <header className="admin-page-heading">
+        <div><h1>Admin profile</h1><p>Update your account details and password.</p></div>
+      </header>
+      <section className="dash-card admin-panel">
+        <h2>Account details</h2>
+        {profileError ? <AdminMessage tone="error">{profileError}</AdminMessage> : null}
+        {profileNotice ? <AdminMessage>{profileNotice}</AdminMessage> : null}
+        <form className="admin-form-row" onSubmit={saveProfile}>
+          <label className="field admin-form-grow">
+            <span className="field__label">Name</span>
+            <input className="control" value={name} onChange={(event) => setName(event.target.value)} maxLength={120} autoComplete="name" required />
+          </label>
+          <label className="field admin-form-grow">
+            <span className="field__label">Email</span>
+            <input className="control" type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} autoComplete="email" required />
+          </label>
+          <button type="submit" className="btn btn--gold" disabled={profileSaving}>{profileSaving ? 'Saving…' : 'Save profile'}</button>
+        </form>
+      </section>
+      <section className="dash-card admin-panel">
+        <h2>Change password</h2>
+        <p>Enter your current password and choose a new password of at least 12 characters.</p>
+        {passwordError ? <AdminMessage tone="error">{passwordError}</AdminMessage> : null}
+        {passwordNotice ? <AdminMessage>{passwordNotice}</AdminMessage> : null}
+        <form className="admin-form-row" onSubmit={savePassword}>
+          <div className="admin-form-grow">
+            <TextField id="admin-current-password" label="Current password" type="password" value={currentPassword} onChange={setCurrentPassword} autoComplete="current-password" required />
+          </div>
+          <div className="admin-form-grow">
+            <TextField id="admin-new-password" label="New password" type="password" value={newPassword} onChange={setNewPassword} autoComplete="new-password" minLength={12} maxLength={72} required />
+          </div>
+          <div className="admin-form-grow">
+            <TextField id="admin-confirm-password" label="Confirm new password" type="password" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" minLength={12} maxLength={72} required />
+          </div>
+          <button type="submit" className="btn btn--gold" disabled={passwordSaving}>{passwordSaving ? 'Updating…' : 'Update password'}</button>
+        </form>
+      </section>
+    </div>
   );
 }
 

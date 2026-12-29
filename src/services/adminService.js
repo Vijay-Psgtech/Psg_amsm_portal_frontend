@@ -4,6 +4,21 @@ export function getAdminDashboard() {
   return apiRequest('/admin/dashboard');
 }
 
+export async function updateAdminProfile(profile) {
+  const { user } = await apiRequest('/admin/profile', {
+    method: 'PUT',
+    body: JSON.stringify(profile),
+  });
+  return user;
+}
+
+export function updateAdminPassword(passwords) {
+  return apiRequest('/admin/profile/password', {
+    method: 'PUT',
+    body: JSON.stringify(passwords),
+  });
+}
+
 export function getAdminReport(type, filters) {
   const params = new URLSearchParams(filters);
   return apiRequest(`/admin/reports/${type}?${params}`);
