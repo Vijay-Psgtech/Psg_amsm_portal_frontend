@@ -221,7 +221,8 @@ function AdminOverview({ onNavigate }) {
       ) : null}
       <div className="admin-shortcuts">
         {[['reports', 'reports', 'Reports', 'Search and export participant and POD lists.'],
-          ['content', 'content', 'Website content', 'Publish banners, program information and announcements.']].map(([id, icon, title, text]) => (
+          // ['content', 'content', 'Website content', 'Publish banners, program information and announcements.']
+        ].map(([id, icon, title, text]) => (
           <button type="button" className="admin-shortcut" key={id} onClick={() => onNavigate(id)}>
             <Icon name={icon} /><strong>{title}</strong><span>{text}</span>
           </button>
@@ -358,7 +359,11 @@ function MasterManager({ type }) {
                   <th scope="row" data-label="Name">{item.name}</th>
                   <td data-label="Status"><span className={`admin-status admin-status--${item.status}`}>{item.status}</span></td>
                   <td data-label="Created">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '—'}</td>
-                  <td data-label="Actions"><div className="row"><button type="button" className="text-link" onClick={() => beginEdit(item)}>Edit</button><button type="button" className="text-link admin-danger" onClick={() => remove(item)}>Delete</button></div></td>
+                  <td data-label="Actions"><div className="row">
+                    {item.inUse ? <span className="admin-status" title={`This ${singular.toLowerCase()} is assigned to one or more users.`}>In use</span> : null}
+                    <button type="button" className="text-link" onClick={() => beginEdit(item)} disabled={item.inUse} title={item.inUse ? `This ${singular.toLowerCase()} cannot be edited while assigned to users.` : undefined}>Edit</button>
+                    <button type="button" className="text-link admin-danger" onClick={() => remove(item)} disabled={item.inUse} title={item.inUse ? `This ${singular.toLowerCase()} cannot be deleted while assigned to users.` : undefined}>Delete</button>
+                  </div></td>
                 </tr>
               ))}</tbody>
             </table>

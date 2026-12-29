@@ -330,6 +330,7 @@
 .admin-main .btn--outline { border: 1px solid #cbd5e1; background: #fff; color: var(--navy); }
 .admin-main .btn:disabled { opacity: .55; cursor: not-allowed; }
 .admin-main .text-link { border: 0; background: none; padding: 4px 0; font: inherit; font-weight: 700; cursor: pointer; }
+.admin-main .text-link:disabled { opacity: .55; cursor: not-allowed; }
 .admin-main :focus-visible, .admin-sidebar :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .admin-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
 .admin-card { display: grid; align-content: start; gap: 18px; }
